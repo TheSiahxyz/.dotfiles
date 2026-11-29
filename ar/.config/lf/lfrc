@@ -515,15 +515,17 @@ sys.stdout.buffer.write(b"\n".join(v for _, v in dec) + (b"\n" if dec else b""))
     [ -e "$file" ] && set -- "$@" "$file"
   done < "$tmplist"
   rm -f "$tmplist"
-  # Window instance (matched exactly by dwm rules) by the first file's folder.
-  # Add a folder here to give it its own name; everything else is "video".
+  # Window instance (matched exactly by dwm rules): the nearest folder above the
+  # first file that is listed here decides the name, else "video".
   case $1 in /*) first=$1 ;; *) first=$PWD/$1 ;; esac
+  name=video
   dir=${first%/*}
-  folder=${dir##*/}
-  case $folder in
-    Videos|bj|jp) name=yv ;;
-    *) name=video ;;
-  esac
+  while [ -n "$dir" ]; do
+    case ${dir##*/} in
+      G|Videos|p31|p41|yvideo) name=yv; break ;;
+    esac
+    dir=${dir%/*}
+  done
   [ "$#" -gt 0 ] && setsid -f mpv --x11-name="$name" --really-quiet -- "$@" </dev/null >/dev/null 2>&1
 
   lf -remote "send $id :clear; unselect; save-select"
