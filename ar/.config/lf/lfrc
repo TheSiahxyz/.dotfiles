@@ -522,7 +522,7 @@ sys.stdout.buffer.write(b"\n".join(v for _, v in dec) + (b"\n" if dec else b""))
   dir=${first%/*}
   while [ -n "$dir" ]; do
     case ${dir##*/} in
-      G|Videos|p31|p41|yvideo) name=yv; break ;;
+      G|Videos|p31|p41|yvideo|complete) name=yv; break ;;
     esac
     dir=${dir%/*}
   done
