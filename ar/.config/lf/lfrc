@@ -522,7 +522,6 @@ sys.stdout.buffer.write(b"\n".join(v for _, v in dec) + (b"\n" if dec else b""))
   folder=${dir##*/}
   case $folder in
     Videos|bj|jp) name=yv ;;
-    complete) name=$folder ;;
     *) name=video ;;
   esac
   [ "$#" -gt 0 ] && setsid -f mpv --x11-name="$name" --really-quiet -- "$@" </dev/null >/dev/null 2>&1
