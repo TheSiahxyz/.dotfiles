@@ -855,6 +855,10 @@ end tell
 			---@return nil
 			local function updateMiniWithGit(buf_id, gitStatusMap)
 				vim.schedule(function()
+					-- The mini.files buffer may be wiped before this deferred callback runs.
+					if not vim.api.nvim_buf_is_valid(buf_id) then
+						return
+					end
 					local nlines = vim.api.nvim_buf_line_count(buf_id)
 					local cwd = vim.fs.root(buf_id, ".git")
 					local escapedcwd = escapePattern(cwd)
