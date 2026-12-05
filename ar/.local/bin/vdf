@@ -1,0 +1,64 @@
+#!/bin/sh
+
+# Video Duplicate Finder (GUI): finds the same video across different names,
+# sizes and resolutions. Not packaged for Arch, so on first run this fetches
+# the latest GUI release from GitHub (0x90d/videoduplicatefinder) into
+# ~/.local/share/vdf and then launches it.
+
+REPO="0x90d/videoduplicatefinder"
+VDF_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/vdf"
+VDF_BIN="$VDF_DIR/outputGUI/VDF.GUI"
+
+msg() {
+  echo "vdf: $1" >&2
+  [ -t 2 ] || notify-send "vdf" "$1" 2>/dev/null
+}
+
+die() {
+  msg "$1"
+  exit 1
+}
+
+release_arch() {
+  case "$(uname -m)" in
+  x86_64) echo "x64" ;;
+  aarch64 | arm64) echo "arm64" ;;
+  *) die "unsupported architecture: $(uname -m)" ;;
+  esac
+}
+
+install_vdf() {
+  command -v curl >/dev/null || die "curl is required to install"
+  command -v ffmpeg >/dev/null || msg "warning: ffmpeg not found; VDF needs ffmpeg/ffprobe to scan"
+
+  asset="GUI-linux-$(release_arch).tar.gz"
+  url="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" |
+    grep -o "\"browser_download_url\": *\"[^\"]*/$asset\"" |
+    sed 's/.*"\(https[^"]*\)"$/\1/')"
+  [ -n "$url" ] || die "could not find $asset in the latest release of $REPO"
+
+  tmp="$(mktemp -d)" || die "mktemp failed"
+  trap 'rm -rf "$tmp"' EXIT INT TERM
+
+  msg "installing $(echo "$url" | sed 's|.*/download/\([^/]*\)/.*|\1|') into $VDF_DIR ..."
+  curl -fL --progress-bar -o "$tmp/vdf.tar.gz" "$url" || die "download failed"
+  mkdir -p "$tmp/extract" || die "cannot create $tmp/extract"
+  tar -xzf "$tmp/vdf.tar.gz" -C "$tmp/extract" || die "extract failed"
+  [ -f "$tmp/extract/outputGUI/VDF.GUI" ] || die "unexpected archive layout (no outputGUI/VDF.GUI)"
+
+  mkdir -p "$VDF_DIR" || die "cannot create $VDF_DIR"
+  rm -rf "$VDF_DIR/outputGUI"
+  mv "$tmp/extract/outputGUI" "$VDF_DIR/" || die "install failed"
+  chmod +x "$VDF_BIN"
+
+  # exec below skips the EXIT trap, so clean up here.
+  rm -rf "$tmp"
+  trap - EXIT INT TERM
+  msg "installed"
+}
+
+[ -x "$VDF_BIN" ] || install_vdf
+
+# VDF reads its settings/database relative to its own directory.
+cd "$(dirname "$VDF_BIN")" || die "cannot enter $(dirname "$VDF_BIN")"
+exec "$VDF_BIN" "$@"
