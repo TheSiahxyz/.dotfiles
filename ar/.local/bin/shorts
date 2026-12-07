@@ -1,0 +1,77 @@
+#!/bin/sh
+
+# Crop videos to a vertical 9:16 frame (YouTube Shorts style).
+# Writes <name>_shorts.mp4 next to each input; originals are never modified.
+
+CRF=20
+PRESET="medium"
+
+usage() {
+  cat <<EOF
+Usage: ${0##*/} [-x percent] video...
+  -x percent  horizontal crop position: 0 = left, 50 = center (default), 100 = right
+  -h          show this help
+EOF
+}
+
+msg() { echo "shorts: $1" >&2; }
+
+die() {
+  msg "$1"
+  exit 1
+}
+
+crop_video() {
+  in="$1"
+  [ -f "$in" ] || { msg "no such file: $in"; return 1; }
+
+  # An absolute path keeps names like "-a.mp4" or "a:b.mp4" from confusing ffmpeg.
+  in="$(realpath -- "$in")" || return 1
+  name="${in##*/}"
+  out="${in%/*}/${name%.*}_shorts.mp4"
+  [ ! -e "$out" ] || { msg "already exists, skipping: $out"; return 1; }
+
+  # Largest 9:16 area that fits, rounded to the even sizes yuv420p requires.
+  width="trunc(min(iw,ceil(ih*9/32)*2)/2)*2"
+  height="trunc(min(ih,ceil(iw*8/9)*2)/2)*2"
+  filter="crop=w='$width':h='$height':x='(iw-ow)*$position/100':y='(ih-oh)/2',setsar=1"
+
+  # Encode to a temporary name so an interrupted run never looks finished.
+  part="${out%.mp4}.part.mp4"
+  if ffmpeg -hide_banner -loglevel warning -stats -nostdin -y -i "$in" \
+    -map 0:V:0 -map '0:a:0?' -vf "$filter" \
+    -c:v libx264 -crf "$CRF" -preset "$PRESET" -pix_fmt yuv420p \
+    -c:a aac -b:a 192k -movflags +faststart "$part"; then
+    mv -- "$part" "$out" && echo "$out"
+  else
+    rm -f -- "$part"
+    msg "failed: $in"
+    return 1
+  fi
+}
+
+position=50
+while getopts "x:h" opt; do
+  case "$opt" in
+  x) position="$OPTARG" ;;
+  h) usage; exit 0 ;;
+  *) usage >&2; exit 1 ;;
+  esac
+done
+shift $((OPTIND - 1))
+
+case "$position" in
+'' | *[!0-9]*) die "-x must be a whole number from 0 to 100" ;;
+esac
+[ "$position" -le 100 ] || die "-x must be a whole number from 0 to 100"
+[ $# -gt 0 ] || { usage >&2; exit 1; }
+command -v ffmpeg >/dev/null || die "ffmpeg is required"
+
+part=""
+trap '[ -z "$part" ] || rm -f -- "$part"; exit 130' INT TERM
+
+status=0
+for video in "$@"; do
+  crop_video "$video" || status=1
+done
+exit "$status"
