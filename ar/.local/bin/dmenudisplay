@@ -171,6 +171,7 @@ onescreen() { # If only one output available or chosen.
 }
 
 postrun() { # Stuff to run to clean up.
+  maxrefresh # Layouts set without a rate often fall back to 60Hz.
   setbg     # Fix background if screen size/arangement has changed.
   {
     killall dunst
@@ -196,10 +197,7 @@ screens=$(echo "$allposs" | awk '/ connected/ {print $1}')
 # Get user choice including multi-monitor and manual selection:
 chosen=$(printf "%s\\nmulti-monitor\\nmanual selection" "$screens" | dmenu -i -p "Select display arangement:") &&
   case "$chosen" in
-  "manual selection")
-    arandr
-    exit
-    ;;
+  "manual selection") arandr ;;
   "multi-monitor") multimon ;;
   *) onescreen "$chosen" ;;
   esac

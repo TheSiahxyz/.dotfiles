@@ -2,7 +2,8 @@
 
 # Run screenlayout script if available
 script="$HOME/.screenlayout/default.sh"
-[ -f "$script" ] && sh "$script" && exit
+# (arandr saves layouts without refresh rates, so raise them afterwards)
+[ -f "$script" ] && sh "$script" && { maxrefresh; exit; }
 
 # Per-monitor settings
 edp_cfg="--mode 1920x1080 --rotate normal --scale 1.0x1.0 --dpi 82"
@@ -57,3 +58,5 @@ else
     xrandr --output "$display" --primary --auto
   fi
 fi
+
+maxrefresh
