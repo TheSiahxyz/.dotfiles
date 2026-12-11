@@ -24,10 +24,24 @@ d_album() {
   fi
 }
 
+# Prints "title<TAB>artist" of the chosen song. Songs sharing a title are
+# listed separately as "title (artist)" so each can be picked on its own.
 d_title() {
-  titles=$(mpc list title | sort -f)
-  [[ -z "$titles" ]] && exit
-  echo "$titles" | dmenu -i -p "Select title:" "${dmenu_args[@]}"
+  local -A entries
+  local title artist label choice
+
+  while IFS=$'\t' read -r title artist; do
+    [[ -z $title ]] && continue
+    label="$title"
+    [[ -n $artist ]] && label+=" ($artist)"
+    entries[$label]="$title"$'\t'"$artist"
+  done < <(mpc listall -f '%title%\t%artist%')
+  ((${#entries[@]})) || exit
+
+  choice=$(printf '%s\n' "${!entries[@]}" | sort -f |
+    dmenu -i -p "Select title:" "${dmenu_args[@]}") || exit
+  [[ -n ${entries[$choice]} ]] || exit
+  printf '%s\n' "${entries[$choice]}"
 }
 
 d_playlist() {
@@ -86,9 +100,10 @@ case "$mode" in
     fi
     ;;
   "title")
-    title=$(d_title)
+    IFS=$'\t' read -r title artist < <(d_title)
+    [[ -n $title ]] || exit
     mpc clear
-    mpc find title "$title" | sort | mpc add
+    mpc find title "$title" artist "$artist" | sort | mpc add
     ;;
   *) exit ;;
   esac
