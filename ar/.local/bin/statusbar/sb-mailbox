@@ -3,20 +3,37 @@
 # Displays number of unread mail and an loading icon if updating.
 # When clicked, brings up `neomutt`.
 
+maildir="${XDG_DATA_HOME:-${HOME}/.local/share}/mail"
+
+# Open neomutt on the account whose inbox got the newest unread mail.
+open_newest() {
+  newest="$(find "$maildir"/*/[Ii][Nn][Bb][Oo][Xx]/new -type f -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2-)"
+  [ -n "$newest" ] || { setsid -w -f "$TERMINAL" -e neomutt; return; }
+  inbox="${newest%/new/*}"
+  account="${inbox#"$maildir"/}"
+  account="${account%%/*}"
+  accountrc="${XDG_CONFIG_HOME:-${HOME}/.config}/mutt/accounts/$account.muttrc"
+  if [ -f "$accountrc" ]; then
+    setsid -w -f "$TERMINAL" -e neomutt -e "source \"$accountrc\"" -f "$inbox"
+  else
+    setsid -w -f "$TERMINAL" -e neomutt -f "$inbox"
+  fi
+}
+
 case $BLOCK_BUTTON in
 1)
-  setsid -w -f "$TERMINAL" -e neomutt
+  open_newest
   pkill -RTMIN+23 "${STATUSBAR:-dwmblocks}"
   ;;
 2) setsid -f sh -c 'mw -Y >/dev/null 2>&1; pkill -RTMIN+23 "${STATUSBAR:-dwmblocks}"' ;;
 3) notify-send "📬 Mail module" "\- Shows unread mail
 - Shows 🔃 if syncing mail
-- Left click opens neomutt
+- Left click opens neomutt on the account with the newest unread mail
 - Middle click syncs mail" ;;
 6) setsid -f "$TERMINAL" -e "$EDITOR" "$0" ;;
 esac
 
-unread="$(find "${XDG_DATA_HOME:-${HOME}/.local/share}"/mail/*/[Ii][Nn][Bb][Oo][Xx]/new/* -type f 2>/dev/null | wc -l)"
+unread="$(find "$maildir"/*/[Ii][Nn][Bb][Oo][Xx]/new/* -type f 2>/dev/null | wc -l)"
 
 pidof mbsync >/dev/null 2>&1 && icon="🔃"
 
