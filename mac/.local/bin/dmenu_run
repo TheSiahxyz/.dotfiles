@@ -13,9 +13,6 @@ for app in "/Applications/Alfred.app" "$HOME/Applications/Alfred.app" "/Applicat
   fi
 done
 
-# Spotlight has no command-line or AppleScript entry point, so press its
-# shortcut (Cmd+Space, the macOS default; change the line below if yours
-# differs). The short wait lets go of the Option key that triggered this:
-# a modifier still held down would be added to the synthetic keystroke.
-sleep 0.3
-osascript -e 'tell application "System Events" to keystroke space using command down' >/dev/null 2>&1
+# Apps.app opens Spotlight's application search. Sending Cmd+Space through
+# System Events instead needs a keystroke permission and fails without it.
+exec open -a /System/Applications/Apps.app
