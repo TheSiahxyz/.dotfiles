@@ -133,7 +133,7 @@ return {
 					"tailwindcss",
 					"ts_ls",
 				},
-				automatic_enable = true,
+				automatic_enable = { exclude = { "rust_analyzer" } },
 				handlers = {
 					function(server_name) -- default handler (optional)
 						require("lspconfig")[server_name].setup({

@@ -1,6 +1,6 @@
 return {
 	"mrcjkb/rustaceanvim",
-	version = "^5",
+	version = "^9",
 	ft = { "rust" },
 	config = function()
 		vim.g.rustaceanvim = {
@@ -43,9 +43,6 @@ return {
 						},
 					},
 				},
-			},
-			dap = {
-				adapter = "codelldb",
 			},
 		}
 	end,
