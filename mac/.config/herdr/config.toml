@@ -1,0 +1,197 @@
+onboarding = false
+
+# Keys matched to ~/.config/tmux/tmux.conf
+# tmux session = herdr workspace, tmux window = herdr tab
+# alt: cmd+<letter> in kitty sends alt+<letter>; left option also works where AeroSpace
+# does not take the key. AeroSpace takes alt+shift+h/l and ctrl+alt+l, hence the cmd variants.
+[keys]
+prefix = "ctrl+space"
+help = "prefix+?"
+reload_config = "prefix+r"
+detach = "prefix+d"
+copy_mode = ["prefix+v", "prefix+["]
+clear_pane = "prefix+l"
+
+# panes
+split_vertical = ["prefix+|", "prefix+%"]
+split_horizontal = ["prefix+minus", "prefix+\""]
+close_pane = "prefix+x"
+zoom = "prefix+z"
+last_pane = "prefix+;"
+cycle_pane_next = ["prefix+o", "prefix+tab"]
+rename_pane = "prefix+shift+t"
+# ctrl+h/j/k/l is handled by the vim-aware commands below
+focus_pane_left = "prefix+left"
+focus_pane_down = "prefix+down"
+focus_pane_up = "prefix+up"
+focus_pane_right = "prefix+right"
+
+# tabs (tmux windows)
+new_tab = "prefix+c"
+close_tab = ["prefix+shift+x", "prefix+&"]
+rename_tab = "prefix+,"
+next_tab = ["prefix+n", "cmd+shift+l", "alt+shift+l"]
+previous_tab = ["prefix+p", "cmd+shift+h", "alt+shift+h"]
+move_tab_previous = "prefix+<"
+move_tab_next = "prefix+>"
+switch_tab = "prefix+1..9"
+
+# workspaces (tmux sessions)
+workspace_picker = ["prefix+s", "prefix+w"]
+goto = ["prefix+g", "ctrl+t", "alt+t"]
+previous_workspace = ["prefix+(", "alt+shift+p"]
+next_workspace = ["prefix+)", "alt+shift+n"]
+rename_workspace = "prefix+$"
+
+# herdr-only actions moved off keys that tmux uses
+toggle_sidebar = "prefix+h"
+settings = "prefix+shift+s"
+resize_mode = "prefix+shift+r"
+open_notification_target = "prefix+shift+o"
+
+# vim-aware ctrl+h/j/k/l, resize, swap, move; see tmux-keys.sh
+[[keys.command]]
+key = "ctrl+h"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh nav left"
+
+[[keys.command]]
+key = "ctrl+j"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh nav down"
+
+[[keys.command]]
+key = "ctrl+k"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh nav up"
+
+[[keys.command]]
+key = "ctrl+l"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh nav right"
+
+[[keys.command]]
+key = "ctrl+left"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh resize left"
+
+[[keys.command]]
+key = "ctrl+down"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh resize down"
+
+[[keys.command]]
+key = "ctrl+up"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh resize up"
+
+[[keys.command]]
+key = "ctrl+right"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh resize right"
+
+[[keys.command]]
+key = "ctrl+alt+h"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh swap left"
+
+[[keys.command]]
+key = "ctrl+alt+j"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh swap down"
+
+[[keys.command]]
+key = "ctrl+alt+k"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh swap up"
+
+[[keys.command]]
+key = "ctrl+alt+l"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh swap right"
+
+[[keys.command]]
+key = "cmd+ctrl+l"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh swap right"
+
+[[keys.command]]
+key = "alt+h"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh move left"
+
+[[keys.command]]
+key = "alt+j"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh move down"
+
+[[keys.command]]
+key = "alt+k"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh move up"
+
+[[keys.command]]
+key = "alt+l"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh move right"
+
+[[keys.command]]
+key = "prefix+!"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh break"
+
+[[keys.command]]
+key = "prefix+^"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh break-bg"
+
+[[keys.command]]
+key = "prefix+a"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh kill-other-panes"
+
+[[keys.command]]
+key = "prefix+shift+a"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh kill-other-tabs"
+
+[[keys.command]]
+key = "alt+backspace"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh last-tab"
+
+[[keys.command]]
+key = "alt+'"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh last-workspace"
+
+[[keys.command]]
+key = "ctrl+alt+p"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh workspace-up"
+
+[[keys.command]]
+key = "ctrl+alt+n"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh workspace-down"
+
+[[keys.command]]
+key = "prefix+u"
+type = "popup"
+command = "~/.config/herdr/tmux-keys.sh url"
+width = "80%"
+height = "50%"
+
+[[keys.command]]
+key = "prefix+shift+f"
+type = "popup"
+command = "~/.config/herdr/tmux-keys.sh pick"
+width = "80%"
+height = "60%"
+
+[[keys.command]]
+key = "alt+g"
+type = "popup"
+command = "EDITOR=nvim lazygit"
+width = "95%"
+height = "95%"
