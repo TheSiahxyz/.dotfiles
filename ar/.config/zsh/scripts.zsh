@@ -54,6 +54,29 @@ function cht() {
 
 ###########################################################################################
 ###########################################################################################
+### --- CLAUDE --- ###
+# claude agent team: every teammate gets its own tmux pane
+# outside tmux (herdr included) it opens the "<parent>-<folder>-team" session, or returns to it while it is running
+alias cldt='claude_team'
+alias cldtr='claude_team --resume'
+function claude_team() {
+    local -a cmd=(claude --teammate-mode auto --dangerously-skip-permissions "$@")
+    if [[ -n $TMUX && $TERM_PROGRAM == tmux ]]; then
+        CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 "${cmd[@]}"
+        return
+    fi
+    if ! command -v tmux >/dev/null; then
+        echo "claude_team: tmux is required" >&2
+        return 1
+    fi
+    local name="${PWD:h:t}-${PWD:t}-team"
+    env -u TMUX tmux new-session -A -s "${name//[.:]/_}" -c "$PWD" \
+        -e CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 "${(j: :)${(@q)cmd}}"
+}
+
+
+###########################################################################################
+###########################################################################################
 ### --- COLOR --- ###
 # print color
 alias pcol=print_col
