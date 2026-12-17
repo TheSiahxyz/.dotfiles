@@ -1,8 +1,24 @@
 {
+  "agentPushNotifEnabled": true,
   "cleanupPeriodDays": 365,
+  "editorMode": "vim",
+  "enabledPlugins": {
+    "clangd-lsp@claude-plugins-official": true,
+    "code-review@claude-plugins-official": true,
+    "context7@claude-plugins-official": true,
+    "ecc@ecc": true,
+    "figma@claude-plugins-official": true,
+    "frontend-design@claude-plugins-official": true,
+    "github@claude-plugins-official": true,
+    "playwright@claude-plugins-official": true,
+    "pyright-lsp@claude-plugins-official": true,
+    "superpowers@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true
+  },
   "env": {
     "BASH_DEFAULT_TIMEOUT_MS": "300000",
     "BASH_MAX_TIMEOUT_MS": "600000",
+    "CLAUDE_CODE_ENABLE_CFC": "1",
     "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "45000",
     "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "64000",
     "COMPACT_CONTEXT_THRESHOLD": "250000",
@@ -10,10 +26,43 @@
     "MAX_MCP_OUTPUT_TOKENS": "60000",
     "MAX_THINKING_TOKENS": "10000",
     "NEXT_PUBLIC_APP_ENV": "development",
-    "NODE_ENV": "development",
-    "CLAUDE_CODE_ENABLE_CFC": "1"
+    "NODE_ENV": "development"
+  },
+  "extraKnownMarketplaces": {
+    "ecc": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/affaan-m/ECC.git"
+      }
+    }
+  },
+  "hooks": {
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "command": "osascript -e 'display notification \"Permission confirmation required\" with title \"🤖 Claude Code\"'",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "permission_prompt"
+      },
+      {
+        "hooks": [
+          {
+            "command": "osascript -e 'display notification \"Waiting for input\" with title \"🤖 Claude Code\"'",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "idle_prompt"
+      }
+    ]
   },
   "includeCoAuthoredBy": false,
+  "inputNeededNotifEnabled": true,
+  "model": "opus",
   "permissions": {
     "allow": [
       "Bash(cat:*)",
@@ -109,60 +158,11 @@
       "Edit(**/.password-store/**/*)"
     ]
   },
-  "model": "opus",
-  "hooks": {
-    "Notification": [
-      {
-        "matcher": "permission_prompt",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "osascript -e 'display notification \"Permission confirmation required\" with title \"🤖 Claude Code\"'",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "idle_prompt",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "osascript -e 'display notification \"Waiting for input\" with title \"🤖 Claude Code\"'",
-            "timeout": 5
-          }
-        ]
-      }
-    ]
-  },
-  "statusLine": {
-    "type": "command",
-    "command": "$CLAUDE_CONFIG_DIR/statuslines/statusline.sh"
-  },
-  "enabledPlugins": {
-    "clangd-lsp@claude-plugins-official": true,
-    "code-review@claude-plugins-official": true,
-    "context7@claude-plugins-official": true,
-    "ecc@ecc": true,
-    "frontend-design@claude-plugins-official": true,
-    "playwright@claude-plugins-official": true,
-    "pyright-lsp@claude-plugins-official": true,
-    "superpowers@claude-plugins-official": true,
-    "typescript-lsp@claude-plugins-official": true,
-    "github@claude-plugins-official": true,
-    "figma@claude-plugins-official": true
-  },
-  "extraKnownMarketplaces": {
-    "ecc": {
-      "source": {
-        "source": "git",
-        "url": "https://github.com/affaan-m/ECC.git"
-      }
-    }
-  },
-  "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
+  "statusLine": {
+    "command": "$CLAUDE_CONFIG_DIR/statuslines/statusline.sh",
+    "type": "command"
+  },
   "theme": "dark",
-  "editorMode": "vim",
-  "inputNeededNotifEnabled": true,
-  "agentPushNotifEnabled": true
+  "tui": "fullscreen"
 }

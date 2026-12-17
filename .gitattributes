@@ -1,0 +1,4 @@
+# Sort JSON keys so that reordered keys do not show up as changes
+*.json         filter=sortjson
+# Key order is meaningful here (conditional exports)
+package.json   -filter

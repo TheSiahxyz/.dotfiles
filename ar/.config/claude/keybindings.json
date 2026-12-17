@@ -1,36 +1,34 @@
 {
-  "$schema": "https://www.schemastore.org/claude-code-keybindings.json",
   "$docs": "https://code.claude.com/docs/en/keybindings",
+  "$schema": "https://www.schemastore.org/claude-code-keybindings.json",
   "bindings": [
     {
-      "context": "Global",
       "bindings": {
-        "ctrl+t": null,
-        "ctrl+o": null,
         "ctrl+]": null,
-
-        "ctrl+x t": "app:toggleTodos",
-        "ctrl+x o": "app:toggleTranscript",
+        "ctrl+o": null,
+        "ctrl+t": null,
         "ctrl+x a": "app:openArtifact",
-        "ctrl+x b": "app:toggleBrief"
-      }
+        "ctrl+x b": "app:toggleBrief",
+        "ctrl+x o": "app:toggleTranscript",
+        "ctrl+x t": "app:toggleTodos"
+      },
+      "context": "Global"
     },
     {
-      "context": "Chat",
       "bindings": {
         "ctrl+g": null,
         "ctrl+s": null,
-
         "ctrl+x e": "chat:externalEditor",
-        "ctrl+x s": "chat:stash",
-        "ctrl+x f": "chat:fastMode"
-      }
+        "ctrl+x f": "chat:fastMode",
+        "ctrl+x s": "chat:stash"
+      },
+      "context": "Chat"
     },
     {
-      "context": "Scroll",
       "bindings": {
         "ctrl+x c": "selection:copy"
-      }
+      },
+      "context": "Scroll"
     }
   ]
 }
