@@ -97,3 +97,7 @@
 	smudge = git-lfs smudge -- %f
 	process = git-lfs filter-process
 	required = true
+[filter "sortjson"]
+	# input jq cannot parse (e.g. JSON with comments) passes through unchanged
+	clean = "in=$(cat; echo x); in=${in%x}; if out=$(printf %s \"$in\" | jq -S . 2>/dev/null) && [ -n \"$out\" ]; then printf '%s\\n' \"$out\"; else printf %s \"$in\"; fi"
+	required = true
