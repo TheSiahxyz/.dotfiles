@@ -188,3 +188,7 @@ type = "popup"
 command = "EDITOR=nvim lazygit"
 width = "95%"
 height = "95%"
+
+[ui]
+# Start with the sidebar collapsed (toggle: prefix+h)
+sidebar_start_collapsed = true
