@@ -2,8 +2,7 @@ onboarding = false
 
 # Keys matched to ~/.config/tmux/tmux.conf
 # tmux session = herdr workspace, tmux window = herdr tab
-# alt: cmd+<letter> in kitty sends alt+<letter>; left option also works where AeroSpace
-# does not take the key. AeroSpace takes alt+shift+h/l and ctrl+alt+l, hence the cmd variants.
+# alt: press cmd; kitty.conf turns cmd+<key> into alt+<key>
 [keys]
 prefix = "ctrl+space"
 help = "prefix+?"
@@ -30,8 +29,8 @@ focus_pane_right = "prefix+right"
 new_tab = "prefix+c"
 close_tab = ["prefix+shift+x", "prefix+&"]
 rename_tab = "prefix+,"
-next_tab = ["prefix+n", "cmd+shift+l", "alt+shift+l"]
-previous_tab = ["prefix+p", "cmd+shift+h", "alt+shift+h"]
+next_tab = ["prefix+n", "alt+shift+l"]
+previous_tab = ["prefix+p", "alt+shift+h"]
 move_tab_previous = "prefix+<"
 move_tab_next = "prefix+>"
 switch_tab = "prefix+1..9"
@@ -107,11 +106,6 @@ command = "~/.config/herdr/tmux-keys.sh swap up"
 
 [[keys.command]]
 key = "ctrl+alt+l"
-type = "shell"
-command = "~/.config/herdr/tmux-keys.sh swap right"
-
-[[keys.command]]
-key = "cmd+ctrl+l"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh swap right"
 
