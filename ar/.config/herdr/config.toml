@@ -206,3 +206,6 @@ height = "70%"
 [ui]
 # Start with the sidebar collapsed (toggle: prefix+h)
 sidebar_start_collapsed = true
+# tmux-style splits: one shared divider, no outer frame
+pane_gaps = false
+pane_outer_borders = false
