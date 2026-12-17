@@ -36,7 +36,7 @@ switch_tab = "prefix+1..9"
 
 # workspaces (tmux sessions)
 workspace_picker = ["prefix+s", "prefix+w"]
-goto = ["prefix+g", "ctrl+t", "alt+t"]
+goto = "prefix+g"
 previous_workspace = ["prefix+(", "alt+shift+p"]
 next_workspace = ["prefix+)", "alt+shift+n"]
 rename_workspace = "prefix+$"
@@ -188,6 +188,20 @@ type = "popup"
 command = "EDITOR=nvim lazygit"
 width = "95%"
 height = "95%"
+
+[[keys.command]]
+key = "ctrl+t"
+type = "popup"
+command = 'FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --height=100%" ~/.local/bin/sessionizer'
+width = "80%"
+height = "70%"
+
+[[keys.command]]
+key = "alt+t"
+type = "popup"
+command = 'FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --height=100%" ~/.local/bin/sessionizer'
+width = "80%"
+height = "70%"
 
 [ui]
 # Start with the sidebar collapsed (toggle: prefix+h)
