@@ -128,13 +128,19 @@ sync_root() {
 
 sync_server() {
   # clean targets
-  ssh "$THESIAH_SERVER" "rm -rf /root/.config /var/www/thesiah"
-  ssh "$THESIAH_SERVER" "mkdir -p /root/.config/bash /root/.config/shell /root/.config/vim /root/.local/bin /root/.local/share /root/.local/state /var/www/thesiah"
+  ssh "$THESIAH_SERVER" "rm -rf /root/.config"
+  ssh "$THESIAH_SERVER" "mkdir -p /root/.config/bash /root/.config/shell /root/.config/vim /root/.local/bin /root/.local/share /root/.local/state /var/www/thesiah/install"
 
-  # Sync operations with explicit error checking
-  cd "$THESIAH_WWW" || return 1
-  [ -d "$thesiah_path" ] || hugo --cleanDestinationDir
-  rsync -vrazPlu --delete "$thesiah_path/" "$THESIAH_SERVER:/var/www/thesiah/" >/dev/null 2>&1 && rm -rf "$thesiah_path"
+  # Install files: everything goes to /install/ (the scripts fetch their csv
+  # lists from there), and the setup scripts are also published at the web root
+  # (thesiah.xyz/thesiah.sh). Never delete anything else in the web root.
+  if [ -f "$thesiah_path/install/thesiah.sh" ]; then
+    rsync -rlptz --delete "$thesiah_path/install/" "$THESIAH_SERVER:/var/www/thesiah/install/" >/dev/null &&
+      rsync -rlptz "$thesiah_path"/install/thesiah*.sh "$thesiah_path"/install/thesiah*.ps1 "$THESIAH_SERVER:/var/www/thesiah/" >/dev/null ||
+      echo "Warning: Failed to sync install files"
+  else
+    echo "Warning: $thesiah_path/install not found. Skipping install files..."
+  fi
   rsync -vrazPlu --delete "$vim_path/vimrc" "$THESIAH_SERVER:/root/.config/vim/" >/dev/null 2>&1
   rsync -vrazPlu --delete "$shell_path/inputrc" "$THESIAH_SERVER:/root/.config/shell/" >/dev/null 2>&1
   sudo cp /root/.config/shell/rootshortcutrc ~/.cache/
