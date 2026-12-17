@@ -1,0 +1,23 @@
+# Lenovo TrackPoint Keyboard II
+# - Swap Left Alt and Left Win (so Wine sees a real Alt).
+# - Fn+F10 sends KEY_BLUETOOTH (scan ff0a00b6), which the kernel rfkill-input
+#   handler uses to toggle Bluetooth off. Remap it to prog3 (XF86Launch3) for dwm.
+#   Over Bluetooth the same key arrives as scan ff0000b6.
+
+# USB receiver device name
+evdev:name:Lenovo TrackPoint Keyboard II:*
+ KEYBOARD_KEY_700e2=leftmeta
+ KEYBOARD_KEY_700e3=leftalt
+ KEYBOARD_KEY_ff0a00b6=prog3
+
+# Bluetooth (BLE) device names
+evdev:name:TrackPoint Keyboard II Keyboard:*
+ KEYBOARD_KEY_700e2=leftmeta
+ KEYBOARD_KEY_700e3=leftalt
+ KEYBOARD_KEY_ff0a00b6=prog3
+
+evdev:name:TrackPoint Keyboard II:*
+ KEYBOARD_KEY_700e2=leftmeta
+ KEYBOARD_KEY_700e3=leftalt
+ KEYBOARD_KEY_ff0a00b6=prog3
+ KEYBOARD_KEY_ff0000b6=prog3

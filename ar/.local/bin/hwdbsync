@@ -1,0 +1,31 @@
+#!/bin/sh
+
+# Install the custom udev hwdb keyboard rules kept in the dotfiles
+# (${XDG_DATA_HOME:-~/.local/share}/udev/hwdb.d/*.hwdb) into /etc/udev/hwdb.d,
+# rebuild the hwdb and re-apply it to input devices. Run once per machine and
+# again after changing a rule. Uses `udev-hwdb --usr` (Artix pacman hook does
+# the same) so no stale /etc/udev/hwdb.bin is left behind.
+
+src="${XDG_DATA_HOME:-$HOME/.local/share}/udev/hwdb.d"
+[ -d "$src" ] || { echo "no rules in $src" >&2; exit 1; }
+
+changed=
+for f in "$src"/*.hwdb; do
+  [ -f "$f" ] || continue
+  dst="/etc/udev/hwdb.d/$(basename "$f")"
+  cmp -s "$f" "$dst" && continue
+  sudo -A install -Dm644 "$f" "$dst" && echo "installed $dst" && changed=1
+done
+[ -n "$changed" ] || { echo "hwdb rules already up to date"; exit 0; }
+
+if command -v udev-hwdb >/dev/null; then
+  sudo -A udev-hwdb --usr update
+elif command -v systemd-hwdb >/dev/null; then
+  sudo -A systemd-hwdb --usr update
+else
+  sudo -A udevadm hwdb --update --usr
+fi
+[ -f /etc/udev/hwdb.bin ] && sudo -A rm -f /etc/udev/hwdb.bin
+sudo -A udevadm trigger -s input
+command -v rfkill >/dev/null && rfkill unblock bluetooth 2>/dev/null
+command -v remaps >/dev/null && [ -n "$DISPLAY" ] && remaps
