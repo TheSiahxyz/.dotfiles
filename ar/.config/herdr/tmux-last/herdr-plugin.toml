@@ -1,0 +1,10 @@
+id = "local.tmux-last"
+name = "tmux-last"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+platforms = ["linux"]
+
+# Remember the previous tab and workspace for last-tab / last-workspace in tmux-keys.sh
+[[events]]
+on = "tab.focused"
+command = ["sh", "record.sh"]
