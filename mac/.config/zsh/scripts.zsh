@@ -755,7 +755,26 @@ function tmux_init() {
 
 # cd tmux session
 alias cds=cd_session_path
-function cd_session_path() { cd "$(tmux display-message -p '#{session_path}')"; }
+# herdr: file holding the folder the workspace was created in (see ~/.config/herdr/tmux-last/root.sh)
+function _herdr_root_file() {
+    [[ -n $HERDR_WORKSPACE_ID && $TERM_PROGRAM != tmux ]] || return 1
+    local sock="${$(printf '%s' "$HERDR_SOCKET_PATH" | cksum)%% *}"
+    REPLY="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-root/$sock/$HERDR_WORKSPACE_ID"
+}
+# herdr sends no "created" event for the first workspace, so record it from its first shell
+() {
+    local REPLY
+    _herdr_root_file && [[ ! -e $REPLY ]] && mkdir -p "${REPLY:h}" && print -r -- "$PWD" >"$REPLY"
+}
+function cd_session_path() {
+    local REPLY
+    if _herdr_root_file; then
+        [[ -r $REPLY ]] || { echo "cds: no folder recorded for this herdr workspace" >&2; return 1; }
+        cd "$(<$REPLY)"
+    else
+        cd "$(tmux display-message -p '#{session_path}')"
+    fi
+}
 
 # kill tmux session
 alias tmk='kill_tmux_sessions'

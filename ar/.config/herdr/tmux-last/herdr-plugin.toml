@@ -8,3 +8,12 @@ platforms = ["linux"]
 [[events]]
 on = "tab.focused"
 command = ["sh", "record.sh"]
+
+# Remember the folder each workspace was created in, for `cds` in zsh
+[[events]]
+on = "workspace.created"
+command = ["sh", "root.sh"]
+
+[[events]]
+on = "workspace.closed"
+command = ["sh", "root.sh"]
