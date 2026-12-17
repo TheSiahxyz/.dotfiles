@@ -159,6 +159,16 @@ type = "shell"
 command = "~/.config/herdr/tmux-keys.sh last-workspace"
 
 [[keys.command]]
+key = "ctrl+alt+p"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh workspace-up"
+
+[[keys.command]]
+key = "ctrl+alt+n"
+type = "shell"
+command = "~/.config/herdr/tmux-keys.sh workspace-down"
+
+[[keys.command]]
 key = "prefix+u"
 type = "popup"
 command = "~/.config/herdr/tmux-keys.sh url"

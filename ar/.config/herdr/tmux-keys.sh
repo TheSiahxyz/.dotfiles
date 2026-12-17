@@ -3,6 +3,7 @@
 # Usage: tmux-keys.sh nav|resize|swap|move left|down|up|right
 #        tmux-keys.sh break|break-bg|kill-other-panes|kill-other-tabs
 #        tmux-keys.sh last-tab|last-workspace   (recorded by the tmux-last plugin)
+#        tmux-keys.sh workspace-up|workspace-down   (reorder the sidebar)
 #        tmux-keys.sh url                       (run as a popup)
 #        tmux-keys.sh pick                      (run as a popup; like tmux-fingers)
 h=${HERDR_BIN_PATH:-herdr}
@@ -85,4 +86,23 @@ kill-other-tabs)
     while read -r id; do "$h" tab close "$id"; done ;;
 last-tab) id=$(cat "$last/tab-$ws.prev" 2>/dev/null) && "$h" tab focus "$id" ;;
 last-workspace) id=$(cat "$last/workspace.prev" 2>/dev/null) && "$h" workspace focus "$id" ;;
+workspace-up | workspace-down)
+  # No CLI command for this, so call workspace.move_block on the socket
+  "$h" workspace list | python3 -c '
+import json, os, socket, sys
+ids = [w["workspace_id"] for w in json.load(sys.stdin)["result"]["workspaces"]]
+ws, step = sys.argv[1], sys.argv[2]
+i = ids.index(ws)
+if i == (0 if step == "workspace-up" else len(ids) - 1):
+    sys.exit()
+params = {"workspace_ids": [ws]}
+anchor = i - 1 if step == "workspace-up" else i + 2
+if anchor < len(ids):
+    params["before_workspace_id"] = ids[anchor]
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(3)
+s.connect(os.environ["HERDR_SOCKET_PATH"])
+s.sendall((json.dumps({"id": "reorder", "method": "workspace.move_block", "params": params}) + "\n").encode())
+print(s.makefile().readline())
+' "$ws" "$1" ;;
 esac >/dev/null
