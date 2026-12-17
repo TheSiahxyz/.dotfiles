@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# Re-apply the monitor layout (setmonitors) and wallpaper (setbg) whenever a
+# display is plugged in or out. The kernel sends a DRM "change" uevent on
+# connector hotplug; like remapd, one udevadm monitor stays up for the whole
+# session so events that arrive while setmonitors runs are queued, not lost.
+
+connected_outputs() { xrandr -q | awk '$2 == "connected" { print $1 }'; }
+
+apply() {
+  setmonitors
+  setbg -s >/dev/null 2>&1
+  last=$(connected_outputs)
+}
+
+last=$(connected_outputs)
+udevadm monitor -u -s drm |
+  grep --line-buffered -E '\bchange\b.*\(drm\)' |
+  while read -r _; do
+    # Swallow the rest of the burst: a plug fires several events, and the
+    # link can take a moment to settle before xrandr sees the new state.
+    while read -r -t 1 _; do :; done
+    # A modeset can also emit a change event; only act when the set of
+    # connected outputs actually changed, so setmonitors cannot loop.
+    [ "$(connected_outputs)" = "$last" ] && continue
+    apply
+  done
