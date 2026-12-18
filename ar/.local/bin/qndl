@@ -453,6 +453,9 @@ download_video() {
       done
     fi
   elif [ -n "$_recode_ext" ]; then
+    # --concat-playlist never: Soop multi_video VODs can mix resolutions per
+    # part (e.g. 1080p60 + 720p). yt-dlp's default concat is `ffmpeg -c copy`,
+    # which corrupts everything after the first part boundary. Keep parts separate.
     # --http-chunk-size 9M: Soop's CDN closes the connection at exactly 10 MiB
     # per HTTP GET, which silently truncated ~12 MiB HLS fragments and forced
     # them to be skipped. Capping per-request bytes under that limit splits
@@ -461,6 +464,7 @@ download_video() {
       "$_pl_flag" \
       --buffer-size 1M \
       --http-chunk-size 9M \
+      --concat-playlist never \
       --embed-thumbnail \
       --no-sponsorblock \
       --format "$_format_val" \
@@ -472,6 +476,7 @@ download_video() {
       --buffer-size 1M \
       --http-chunk-size 9M \
       --embed-thumbnail \
+      --concat-playlist never \
       --no-sponsorblock \
       --format "$_format_val" \
       --output "$_fmt"
