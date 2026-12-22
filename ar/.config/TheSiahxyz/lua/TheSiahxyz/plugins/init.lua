@@ -66,6 +66,29 @@ return {
 				},
 			})
 
+			-- Inside herdr (no tmux), tmux.nvim cannot leave nvim at a window edge.
+			-- Fall back to herdr's pane focus so <C-hjkl> crosses into herdr splits.
+			-- herdr's tmux-keys.sh forwards <C-hjkl> to nvim when it is the foreground app.
+			if vim.env.HERDR_PANE_ID and not vim.env.TMUX then
+				local tmux = require("tmux")
+				local herdr = vim.env.HERDR_BIN_PATH or "herdr"
+				local moves = {
+					move_left = { "h", "left" },
+					move_bottom = { "j", "down" },
+					move_top = { "k", "up" },
+					move_right = { "l", "right" },
+				}
+				for name, move in pairs(moves) do
+					tmux[name] = function()
+						local win = vim.api.nvim_get_current_win()
+						vim.cmd("wincmd " .. move[1])
+						if vim.api.nvim_get_current_win() == win then
+							vim.system({ herdr, "pane", "focus", "--direction", move[2], "--pane", vim.env.HERDR_PANE_ID })
+						end
+					end
+				end
+			end
+
 			vim.keymap.set("i", "<C-h>", "<cmd>lua require('tmux').move_left()<cr>", { desc = "Move to left" })
 			vim.keymap.set("i", "<C-l>", "<cmd>lua require('tmux').move_right()<cr>", { desc = "Move to right" })
 			-- <C-j>/<C-k> are shared with LuaSnip choice cycling (see plugins/snippets.lua).

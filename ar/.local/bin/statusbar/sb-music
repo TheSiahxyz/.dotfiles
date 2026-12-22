@@ -242,8 +242,8 @@ elif [ -n "$playerctl_output" ]; then
 fi
 
 case $BLOCK_BUTTON in
-1) setsid -f "$TERMINAL" -e ncmpcpp ;; # left click, opens ncmpcpp
-2)                                     # middle click, pause/unpause
+1) setsid -f "$TERMINAL" -n ncmpcpp -e ncmpcpp ;; # left click, opens ncmpcpp
+2)                                                # middle click, pause/unpause
   mpc toggle 2>/dev/null
   while IFS= read -r player; do
     if [[ "$player" == chromium.instance* ]]; then
