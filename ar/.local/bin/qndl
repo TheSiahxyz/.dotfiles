@@ -109,6 +109,10 @@ get_type() {
       printf 'restore'
       return 0
       ;;
+    --restore-all-worker)
+      printf 'restore-all-worker'
+      return 0
+      ;;
     -l | --list | l | list)
       printf 'list'
       return 0
@@ -483,6 +487,98 @@ download_video() {
   fi
 }
 
+# Print the YouTube IDs of every mp3 already in the music dir. yt-dlp's
+# --embed-metadata stores the source URL in the `purl` tag, so this reflects the
+# files really on disk even after they were renamed or moved.
+existing_music_ids() {
+  find "$1" -type f -name '*.mp3' -print0 |
+    xargs -0 -r -n 1 -P 4 ffprobe -v error -show_entries format_tags=purl -of csv=p=0 |
+    sed -n 's/.*[?&]v=\([A-Za-z0-9_-]\{11\}\).*/\1/p' | sort -u
+}
+
+# Print archived IDs that have no file on disk, in archive order.
+missing_music_ids() {
+  existing_music_ids "$1" | awk '
+    on_disk { have[$1] = 1; next }
+    $2 != "" && !($2 in have) { print $2 }
+  ' on_disk=1 - on_disk=0 "$2"
+}
+
+# Restore everything as ONE tsp job. Each queued tsp job holds a connection open
+# and the server breaks down at roughly 1000 of them; at 4 jobs per song, one
+# job set per song silently lost most of a large archive.
+queue_restore_all() {
+  _cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/qndl"
+  _idnum="$(tsp "$0" --restore-all-worker)"
+  [ -z "$_idnum" ] && die "⛔ Could not queue restore" "tsp did not accept the job."
+  mkdir -p "$_cache_dir"
+  printf '%s\t%s\t%s\n' "$_idnum" "restore" "Restore all ($1 songs)" >>"$_cache_dir/titles"
+  pkill -RTMIN+24 "${STATUSBAR:-dwmblocks}"
+  notify "⏳ Queued restore of missing songs" "Songs already on disk are skipped."
+}
+
+# Runs inside the tsp job queued above.
+restore_all_worker() {
+  _music_dir="${XDG_MUSIC_DIR:-$HOME/Music}"
+  _archive="${XDG_DOTFILES_DIR:-$HOME/.dotfiles}/global/Music/.music.txt"
+  _titles="${XDG_DOTFILES_DIR:-$HOME/.dotfiles}/global/Music/.music_titles.txt"
+  [ -f "$_archive" ] || die "⛔ Archive not found" "$_archive"
+  command -v ffprobe >/dev/null 2>&1 || die "⛔ ffprobe not installed" "Install ffmpeg to use qndl -r."
+  mkdir -p "$_music_dir"
+
+  _work="$(mktemp -d)" || die "⛔ Restore failed" "Could not create a temp directory."
+  trap 'rm -rf "$_work"' EXIT
+  trap 'exit 130' INT TERM HUP
+
+  missing_music_ids "$_music_dir" "$_archive" >"$_work/before"
+  _want="$(grep -c . "$_work/before")"
+  if [ "$_want" -eq 0 ]; then
+    notify "✅ Nothing to restore" "Every archived song is already on disk."
+    return 0
+  fi
+  notify "📥 Restoring $_want song(s)" "One at a time, in a single tsp job."
+
+  sed 's|^|https://music.youtube.com/watch?v=|' "$_work/before" >"$_work/urls"
+
+  set -- \
+    --batch-file "$_work/urls" \
+    --continue \
+    --embed-metadata \
+    --ignore-errors \
+    --no-force-overwrites \
+    --no-progress \
+    --no-playlist \
+    --extract-audio \
+    --audio-format mp3 \
+    --audio-quality 0 \
+    --parse-metadata "%(release_date,upload_date)s:%(meta_date)s" \
+    --exec "after_move:qndl-artist apply-download %(filepath)q" \
+    --output "${_music_dir}/%(artists.0|Unknown Artist)s/%(album|Unknown Album)s/%(title)s.%(ext)s"
+  _cookies="$(get_cookies)"
+  [ -n "$_cookies" ] && set -- --cookies-from-browser "$_cookies" "$@"
+  yt-dlp "$@"
+
+  # mpd may be down; the playlist should match the disk either way.
+  mpc update --wait
+  find "$_music_dir" -type f -name '*.mp3' -printf '%P\n' | sort >"$HOME/.config/mpd/playlists/entire.m3u"
+
+  # yt-dlp exits non-zero if any single song failed, so judge by what is on disk.
+  missing_music_ids "$_music_dir" "$_archive" >"$_work/after"
+  _failed="$(grep -c . "$_work/after")"
+  if [ "$_failed" -eq 0 ]; then
+    notify "✅ Restore complete" "$_want song(s) downloaded."
+    return 0
+  fi
+
+  printf '\nqndl: %s song(s) still missing:\n' "$_failed"
+  [ -f "$_titles" ] || _titles=/dev/null
+  while IFS= read -r _id; do
+    printf '%s\t%s\n' "$_id" "$(awk -F'\t' -v id="$_id" '$1 == id {print $2; exit}' "$_titles")"
+  done <"$_work/after"
+  notify "⚠️ Restored $((_want - _failed)) of $_want song(s)" "$_failed failed. Details: tsp -c"
+  return 1
+}
+
 restore_archive() {
   _output_dir="${XDG_MUSIC_DIR:-$HOME/Music}"
   _archive="${XDG_DOTFILES_DIR:-$HOME/.dotfiles}/global/Music/.music.txt"
@@ -518,12 +614,13 @@ restore_archive() {
   [ -z "$_choice" ] && return 0
 
   if [ "$_choice" = "all" ]; then
-    _selected="$(awk '$2 != "" { print $2 }' "$_archive")"
-  else
-    # Extract video ID from trailing "[VIDEOID]" (11-char YouTube id, anchored at end)
-    _selected="$(printf '%s' "$_choice" | sed -n 's/.*\[\([A-Za-z0-9_-]\{11\}\)\][[:space:]]*$/\1/p')"
-    [ -z "$_selected" ] && die "⛔ Could not parse video ID from selection" "$_choice"
+    queue_restore_all "$_total"
+    return 0
   fi
+
+  # Extract video ID from trailing "[VIDEOID]" (11-char YouTube id, anchored at end)
+  _selected="$(printf '%s' "$_choice" | sed -n 's/.*\[\([A-Za-z0-9_-]\{11\}\)\][[:space:]]*$/\1/p')"
+  [ -z "$_selected" ] && die "⛔ Could not parse video ID from selection" "$_choice"
 
   _sel_total="$(printf '%s\n' "$_selected" | grep -c .)"
   notify "⏳ Queueing $_sel_total restore(s)" "via tsp"
@@ -557,10 +654,11 @@ restore_archive() {
 # Two consecutive tsp IDs after the main download are notification helpers
 # (success via `tsp -D`, failure via separate bash script). Music adds a
 # 3rd helper for `mpc update`. When cancelling a job we remove main + its
-# helpers so stray ❌ notifications don't fire.
+# helpers so stray ❌ notifications don't fire. "Restore all" has no helpers.
 _helper_offset_for() {
   case "$1" in
   music) printf '3' ;;
+  restore) printf '0' ;;
   *) printf '2' ;;
   esac
 }
@@ -580,7 +678,7 @@ list_queue() {
         }
       }
       NR == 1 { next }
-      /yt-dlp/ && ($2 == "queued" || $2 == "running") {
+      /yt-dlp|--restore-all-worker/ && ($2 == "queued" || $2 == "running") {
         match($0, /https?:\/\/[^ '\'']+/)
         url = RSTART ? substr($0, RSTART, RLENGTH) : "-"
         t = ($1 in types) ? types[$1] : "?"
@@ -605,7 +703,7 @@ kill_job() {
         if (n >= 3) { types[a[1]] = a[2]; titles[a[1]] = a[3] }
       }
     }
-    /yt-dlp/ && ($2 == "queued" || $2 == "running") {
+    /yt-dlp|--restore-all-worker/ && ($2 == "queued" || $2 == "running") {
       match($0, /https?:\/\/[^ '\'']+/)
       url = RSTART ? substr($0, RSTART, RLENGTH) : "-"
       t = ($1 in types) ? types[$1] : "?"
@@ -681,6 +779,9 @@ main() {
     ;;
   restore)
     restore_archive
+    ;;
+  restore-all-worker)
+    restore_all_worker
     ;;
   list)
     list_queue
