@@ -6,9 +6,28 @@ set -C -f
 IFS="$(printf '%b_' '\n')"
 IFS="${IFS%_}"
 
+# ueberzugpp places images relative to the whole terminal window, but inside herdr
+# lf only knows its position within the pane. Print "x y": the cells taken by
+# herdr's sidebar, tab bar and neighbouring panes before this pane starts.
+herdr_offset() {
+  local layout rows cols tab_top=1
+  [ -n "$HERDR_CLIENT_TTY" ] && # set by lfub
+    layout="$("${HERDR_BIN_PATH:-herdr}" pane layout --pane "$HERDR_PANE_ID" 2>/dev/null)" || { echo "0 0"; return; }
+  IFS=' ' read -r rows cols < <(stty -F "$HERDR_CLIENT_TTY" size 2>/dev/null)
+  grep -qE '^tab_bar_position *= *"bottom"' "$HOME/.config/herdr/config.toml" 2>/dev/null && tab_top=0
+  # A pane that is not at the edge starts with a one-cell divider
+  jq -r --arg id "$HERDR_PANE_ID" --argjson cols "${cols:-0}" --argjson rows "${rows:-0}" --argjson top "$tab_top" '
+    .result.layout as $l | ($l.panes[] | select(.pane_id == $id).rect) as $r
+    | def start($v): if $l.zoomed or $v == 0 then 0 else $v + 1 end;
+    "\([$cols - $l.area.width, 0] | max + start($r.x)) \(([$rows - $l.area.height, 0] | max) * $top + start($r.y))"
+  ' <<<"$layout" 2>/dev/null | grep . || echo "0 0"
+}
+
 image() {
   if [ -f "$1" ] && [ -n "$DISPLAY" ] && [ -z "$WAYLAND_DISPLAY" ] && command -V ueberzugpp >/dev/null 2>&1; then
-    printf '{"action": "add", "identifier": "PREVIEW", "x": "%s", "y": "%s", "width": "%s", "height": "%s", "scaler": "contain", "path": "%s"}\n' "$4" "$(($5 + 2))" "$(($2 - 1))" "$(($3 - 3))" "$1" >"$FIFO_UEBERZUGPP"
+    local dx dy
+    IFS=' ' read -r dx dy < <(herdr_offset)
+    printf '{"action": "add", "identifier": "PREVIEW", "x": "%s", "y": "%s", "width": "%s", "height": "%s", "scaler": "contain", "path": "%s"}\n' "$(($4 + dx))" "$(($5 + 2 + dy))" "$(($2 - 1))" "$(($3 - 3))" "$1" >"$FIFO_UEBERZUGPP"
     mediainfo --Output="Video;%Duration/String%" "$6"
   elif command -V chafa >/dev/null 2>&1; then
     chafa -s "$4"x"$3" "$1"

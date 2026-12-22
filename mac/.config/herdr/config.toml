@@ -53,126 +53,151 @@ open_notification_target = "prefix+shift+o"
 key = "ctrl+h"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh nav left"
+description = "focus left (vim-aware)"
 
 [[keys.command]]
 key = "ctrl+j"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh nav down"
+description = "focus down (vim-aware)"
 
 [[keys.command]]
 key = "ctrl+k"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh nav up"
+description = "focus up (vim-aware)"
 
 [[keys.command]]
 key = "ctrl+l"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh nav right"
+description = "focus right (vim-aware)"
 
 [[keys.command]]
 key = "ctrl+left"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh resize left"
+description = "resize left (vim-aware)"
 
 [[keys.command]]
 key = "ctrl+down"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh resize down"
+description = "resize down (vim-aware)"
 
 [[keys.command]]
 key = "ctrl+up"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh resize up"
+description = "resize up (vim-aware)"
 
 [[keys.command]]
 key = "ctrl+right"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh resize right"
+description = "resize right (vim-aware)"
 
 [[keys.command]]
 key = "ctrl+alt+h"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh swap left"
+description = "swap pane left (vim-aware)"
 
 [[keys.command]]
 key = "ctrl+alt+j"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh swap down"
+description = "swap pane down (vim-aware)"
 
 [[keys.command]]
 key = "ctrl+alt+k"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh swap up"
+description = "swap pane up (vim-aware)"
 
 [[keys.command]]
 key = "ctrl+alt+l"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh swap right"
+description = "swap pane right (vim-aware)"
 
 [[keys.command]]
 key = "alt+h"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh move left"
+description = "move pane left"
 
 [[keys.command]]
 key = "alt+j"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh move down"
+description = "move pane down"
 
 [[keys.command]]
 key = "alt+k"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh move up"
+description = "move pane up"
 
 [[keys.command]]
 key = "alt+l"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh move right"
+description = "move pane right"
 
 [[keys.command]]
 key = "prefix+!"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh break"
+description = "break pane into new tab"
 
 [[keys.command]]
 key = "prefix+^"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh break-bg"
+description = "break pane into background tab"
 
 [[keys.command]]
 key = "prefix+a"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh kill-other-panes"
+description = "close other panes in tab"
 
 [[keys.command]]
 key = "prefix+shift+a"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh kill-other-tabs"
+description = "close other tabs in workspace"
 
 [[keys.command]]
 key = "alt+backspace"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh last-tab"
+description = "last tab"
 
 [[keys.command]]
 key = "alt+'"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh last-workspace"
+description = "last workspace"
 
 [[keys.command]]
 key = "ctrl+alt+p"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh workspace-up"
+description = "move workspace up in sidebar"
 
 [[keys.command]]
 key = "ctrl+alt+n"
 type = "shell"
 command = "~/.config/herdr/tmux-keys.sh workspace-down"
+description = "move workspace down in sidebar"
 
 [[keys.command]]
 key = "prefix+u"
 type = "popup"
 command = "~/.config/herdr/tmux-keys.sh url"
+description = "open URL from pane"
 width = "80%"
 height = "50%"
 
@@ -180,6 +205,7 @@ height = "50%"
 key = "prefix+shift+f"
 type = "popup"
 command = "~/.config/herdr/tmux-keys.sh pick"
+description = "pick text from pane (copy/open)"
 width = "80%"
 height = "60%"
 
@@ -187,6 +213,7 @@ height = "60%"
 key = "alt+g"
 type = "popup"
 command = "EDITOR=nvim lazygit"
+description = "lazygit"
 width = "95%"
 height = "95%"
 
@@ -194,6 +221,7 @@ height = "95%"
 key = "ctrl+t"
 type = "popup"
 command = 'FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --height=100%" ~/.local/bin/sessionizer'
+description = "sessionizer"
 width = "80%"
 height = "70%"
 
@@ -201,12 +229,15 @@ height = "70%"
 key = "alt+t"
 type = "popup"
 command = 'FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --height=100%" ~/.local/bin/sessionizer'
+description = "sessionizer"
 width = "80%"
 height = "70%"
 
 [ui]
 # Start with the sidebar collapsed (toggle: prefix+h)
 sidebar_start_collapsed = true
+# Collapsed means fully hidden, not a narrow strip ("compact")
+sidebar_collapsed_mode = "hidden"
 # tmux-style splits: one shared divider, no outer frame
 pane_gaps = false
 pane_outer_borders = false

@@ -11,13 +11,34 @@ cleanup() {
   rm "$FIFO_UEBERZUGPP"
 }
 
+# Terminal that the herdr client is attached to: the herdr process that has a tty
+# but was not started inside a herdr pane.
+herdr_client_tty() {
+  for pid in $(pgrep -x herdr); do
+    tty=$(ps -o tty= -p "$pid" | tr -d ' ')
+    case $tty in "" | "?") continue ;; esac
+    tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -q '^HERDR_PANE_ID=' && continue
+    echo "/dev/$tty"
+    return
+  done
+}
+
 if [ -n "$SSH_CLIENT" ] || [ -n "$SSH_TTY" ]; then
   lf "$@"
 else
   [ ! -d "$HOME/.cache/lf" ] && mkdir -p "$HOME/.cache/lf"
   export FIFO_UEBERZUGPP="$HOME/.cache/lf/ueberzugpp-$$"
   mkfifo "$FIFO_UEBERZUGPP"
-  ueberzugpp layer -s -p json <"$FIFO_UEBERZUGPP" &
+  [ -n "$HERDR_PANE_ID" ] && [ -z "$TMUX" ] && HERDR_CLIENT_TTY=$(herdr_client_tty)
+  if [ -n "$HERDR_CLIENT_TTY" ]; then
+    # ueberzugpp measures the pane's tty and centres it in the window, which is wrong
+    # in herdr. Detached from the pane, it measures stdout: the real terminal.
+    # scope adds the pane's offset.
+    export HERDR_CLIENT_TTY
+    setsid -f ueberzugpp layer -s -p json <"$FIFO_UEBERZUGPP" >"$HERDR_CLIENT_TTY" &
+  else
+    ueberzugpp layer -s -p json <"$FIFO_UEBERZUGPP" &
+  fi
   exec 3>"$FIFO_UEBERZUGPP"
   trap cleanup HUP INT QUIT TERM PWR EXIT
   lf "$@" 3>&-
