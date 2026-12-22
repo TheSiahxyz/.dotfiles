@@ -8,6 +8,7 @@ bz              ${XDG_SCRIPTS_HOME:-${HOME}/.local/bin}/zsh
 cab             ${XDG_CONFIG_HOME:-${HOME}/.config}/abook
 cac             ${XDG_CACHE_HOME:-${HOME}/.cache}
 cbc             ${XDG_CONFIG_HOME:-${HOME}/.config}/bash
+ccl             ${XDG_CONFIG_HOME:-${HOME}/.config}/claude
 cdb             ${XDG_SOURCES_HOME:-${HOME}/.local/src}/suckless/dwmblocks
 cdm             ${XDG_SOURCES_HOME:-${HOME}/.local/src}/suckless/dmenu
 cdw             ${XDG_SOURCES_HOME:-${HOME}/.local/src}/suckless/dwm
@@ -16,7 +17,7 @@ cfg             ${XDG_CONFIG_HOME:-${HOME}/.config}
 cfx             ${XDG_CONFIG_HOME:-${HOME}/.config}/firefox
 cgc             ${XDG_CONFIG_HOME:-${HOME}/.config}/git
 cgv             ${XDG_CONFIG_HOME:-${HOME}/.config}/glove80
-ccl             ${XDG_CONFIG_HOME:-${HOME}/.config}/claude
+chr             ${XDG_CONFIG_HOME:-${HOME}/.config}/herdr
 clf             ${XDG_CONFIG_HOME:-${HOME}/.config}/lf
 clg             ${XDG_CONFIG_HOME:-${HOME}/.config}/lazygit
 clv             ${XDG_CONFIG_HOME:-${HOME}/.config}/LazyVim
