@@ -46,7 +46,7 @@ updateprice() {
 checkprice || updateme="1"
 
 case $BLOCK_BUTTON in
-1) setsid "$TERMINAL" -e less -Srf "$chartfile" ;;
+1) setsid "$TERMINAL" -n chartfile -e less -Srf "$chartfile" ;;
 2)
   notify-send -u low "$icon Updating..." "Updating $name price..."
   updateme="1"

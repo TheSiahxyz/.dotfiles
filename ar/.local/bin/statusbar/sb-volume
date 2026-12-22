@@ -4,7 +4,7 @@
 
 case $BLOCK_BUTTON in
 1)
-  setsid -w -f "$TERMINAL" -e pulsemixer
+  setsid -w -f "$TERMINAL" -n pulsemixer -e pulsemixer
   pkill -RTMIN+4 "${STATUSBAR:-dwmblocks}"
   ;;
 2) wpctl set-mute @DEFAULT_SINK@ toggle ;;

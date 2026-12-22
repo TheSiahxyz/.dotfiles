@@ -132,7 +132,7 @@ openrepos() {
     done <<<"$repos_cleaned"
 
     # Call opensessions with all repos as separate arguments
-    [ "${#repos_array[@]}" -gt 0 ] && setsid -f "$TERMINAL" -e opensessions "${repos_array[@]}" >/dev/null 2>&1
+    [ "${#repos_array[@]}" -gt 0 ] && setsid -f "$TERMINAL" -n opensessions -e opensessions "${repos_array[@]}" >/dev/null 2>&1
   fi
 }
 

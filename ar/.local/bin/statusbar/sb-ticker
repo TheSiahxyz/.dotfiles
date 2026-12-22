@@ -156,7 +156,7 @@ if [ "$1" = "--view" ]; then
 fi
 
 case $BLOCK_BUTTON in
-1) [ -s "$pricefile" ] && setsid -f "$TERMINAL" -e "$0" --view ;;
+1) [ -s "$pricefile" ] && setsid -f "$TERMINAL" -n "$0" -e "$0" --view ;;
 2)
   notify-send -u low "Updating..." "Updating prices"
   updateme="1"

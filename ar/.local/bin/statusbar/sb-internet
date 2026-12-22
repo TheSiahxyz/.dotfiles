@@ -13,7 +13,7 @@ SHOW_IPLOC=0
 
 case $BLOCK_BUTTON in
 1)
-  "$TERMINAL" -e nmtui
+  "$TERMINAL" -n nmtui -e nmtui
   pkill -RTMIN+6 dwmblocks
   ;;
 2)

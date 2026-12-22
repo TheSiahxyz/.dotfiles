@@ -45,9 +45,9 @@ getweatherreportjson() {
   lon=$(echo "$location" | cut -d',' -f2)
   tmp=$(timeout --signal=1 10s curl -sf \
     "https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,wind_speed_10m,weather_code&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max&timezone=auto&wind_speed_unit=kmh&forecast_days=2") || {
-    error "reportjson"
-    return 1
-  }
+      error "reportjson"
+      return 1
+    }
   echo "$tmp" | jq -e '.hourly' >/dev/null 2>&1 || {
     error "reportjson"
     return 1
@@ -442,7 +442,7 @@ getdoppler() {
   esac
 }
 
-showdoppler() { setsid -f mpv --no-osc --loop=inf --no-terminal "$doppler"; }
+showdoppler() { setsid -f mpv --x11-name="doppler" --no-osc --loop=inf --no-terminal "$doppler"; }
 
 case $BLOCK_BUTTON in
 1)

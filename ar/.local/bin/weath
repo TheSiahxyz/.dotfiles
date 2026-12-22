@@ -18,7 +18,7 @@ fail() {
 # scratch file to delete once the pager exits, if any. The window runs this
 # script again with --view, which is where the width is known.
 show() {
-  setsid -f "$TERMINAL" -e "$0" --view "$1" "$2" >/dev/null 2>&1
+  setsid -f "$TERMINAL" -n "weather" -e "$0" --view "$1" "$2" >/dev/null 2>&1
 }
 
 # Print report $1 fitted to a terminal $2 columns wide.
