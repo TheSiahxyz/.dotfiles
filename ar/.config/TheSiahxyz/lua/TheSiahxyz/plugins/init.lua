@@ -87,6 +87,32 @@ return {
 						end
 					end
 				end
+
+				-- Likewise for <C-arrows>: with no nvim window beside this one on that axis,
+				-- there is nothing to resize in nvim, so resize the herdr pane instead.
+				-- Keep the amount in sync with herdr's tmux-keys.sh.
+				local resizes = {
+					resize_left = { "h", "l", "left" },
+					resize_bottom = { "j", "k", "down" },
+					resize_top = { "j", "k", "up" },
+					resize_right = { "h", "l", "right" },
+				}
+				for name, resize in pairs(resizes) do
+					local resize_nvim = tmux[name]
+					tmux[name] = function(...)
+						local win = vim.fn.winnr()
+						if vim.fn.winnr(resize[1]) == win and vim.fn.winnr(resize[2]) == win then
+							vim.system({
+								herdr, "pane", "resize",
+								"--direction", resize[3],
+								"--amount", "0.02",
+								"--pane", vim.env.HERDR_PANE_ID,
+							})
+						else
+							resize_nvim(...)
+						end
+					end
+				end
 			end
 
 			vim.keymap.set("i", "<C-h>", "<cmd>lua require('tmux').move_left()<cr>", { desc = "Move to left" })
