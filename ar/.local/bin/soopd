@@ -1,13 +1,28 @@
 #!/bin/sh
 # soopd: run soop detached from the terminal; errors become notifications.
 #
-# Usage: soopd <채널ID> [mpv 옵션...]
+# Usage: soopd [Channel ID|URL|VOD number] [mpv option...]
+#        soopd    play the SOOP address in the clipboard
+
+usage="Usage: soopd [Channel ID|URL|VOD number] [mpv option...]
+Without arguments, plays the SOOP address in the clipboard."
 
 case "${1:-}" in
-"" | -h | --help)
-  echo "Usage: soopd <Channel ID> [mpv option...]"
-  [ -n "${1:-}" ]
+-h | --help)
+  echo "$usage"
   exit
+  ;;
+"")
+  url=$(xclip -selection clipboard -o 2>/dev/null | tr -d '[:space:]')
+  # Only addresses: the clipboard may hold anything, passwords included.
+  case "${url#https://}" in
+  play.sooplive.com/?* | vod.sooplive.com/player/?*) set -- "$url" ;;
+  *)
+    echo "soopd: no SOOP address in the clipboard" >&2
+    echo "$usage" >&2
+    exit 1
+    ;;
+  esac
   ;;
 esac
 
