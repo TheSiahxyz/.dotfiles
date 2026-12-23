@@ -109,6 +109,7 @@ export FORGIT_COPY_CMD='xclip -selection clipboard'
 ### --- GEM --- ###
 export GEMRC="$HOME/.config/gem/gemrc"
 export GEM_HOME="$XDG_DATA_HOME/gem"
+[ -d "$GEM_HOME/bin" ] && export PATH="$GEM_HOME/bin:$PATH"
 export GEM_PATH="$GEM_HOME"
 
 ### --- GO --- ###
