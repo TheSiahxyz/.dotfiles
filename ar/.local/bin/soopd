@@ -1,0 +1,27 @@
+#!/bin/sh
+# soopd: run soop detached from the terminal; errors become notifications.
+#
+# Usage: soopd <채널ID> [mpv 옵션...]
+
+case "${1:-}" in
+"" | -h | --help)
+  echo "Usage: soopd <Channel ID> [mpv option...]"
+  [ -n "${1:-}" ]
+  exit
+  ;;
+esac
+
+# Find soop even before the next login adds cargo's bin directory to PATH.
+export PATH="$PATH:${CARGO_HOME:-$HOME/.cargo}/bin"
+
+if ! command -v soop >/dev/null 2>&1; then
+  echo "soopd: soop is not installed" >&2
+  exit 127
+fi
+
+exec setsid -f sh -c '
+    id=$1
+    shift
+    err=$(soop "$id" --x11-name=video "$@" --no-terminal 2>&1 >/dev/null) ||
+        notify-send "soop: $id" "$err"
+' soopd "$@" </dev/null >/dev/null 2>&1
