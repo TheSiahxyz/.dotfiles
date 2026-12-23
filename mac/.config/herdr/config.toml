@@ -41,6 +41,9 @@ goto = "prefix+g"
 previous_workspace = ["prefix+(", "alt+shift+p"]
 next_workspace = ["prefix+)", "alt+shift+n"]
 rename_workspace = "prefix+$"
+# agents (sidebar list); alt+shift+j/k is st zoom, so stay behind the prefix
+next_agent = "prefix+j"
+previous_agent = "prefix+k"
 
 # herdr-only actions moved off keys that tmux uses
 toggle_sidebar = "prefix+h"

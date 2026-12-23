@@ -548,8 +548,11 @@ restore_all_worker() {
 
   sed 's|^|https://music.youtube.com/watch?v=|' "$_work/before" >"$_work/urls"
 
+  # Back-to-back requests get the session rate-limited by YouTube after a few
+  # hundred songs, so pause between them.
   set -- \
     --batch-file "$_work/urls" \
+    -t sleep \
     --continue \
     --embed-metadata \
     --ignore-errors \
