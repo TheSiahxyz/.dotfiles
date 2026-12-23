@@ -5,6 +5,10 @@ sort_order = [
   "zoxide", # show last
 ]
 
+# sesh 2.39+ keeps its own directory list; keep reading zoxide so folders visited with cd/z show up
+[frecency]
+list_command = "zoxide query --list --score"
+
 [default_session]
 startup_command = "if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then git status; else clear && ls -I .git; fi; exec $SHELL"
 preview_command = "eza -glaa --icons --group-directories-first --color=always {}"
