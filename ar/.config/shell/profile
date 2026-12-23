@@ -78,6 +78,7 @@ export BAT_CONFIG_PATH="$XDG_CONFIG_HOME/bat/config"
 
 ### --- CARGO --- ###
 export CARGO_HOME="$XDG_DATA_HOME/cargo"
+[ -d "$CARGO_HOME/bin" ] && export PATH="$CARGO_HOME/bin:$PATH"
 
 ### --- CLAUDE --- ###
 export CLAUDE_CONFIG_DIR="$XDG_CONFIG_HOME/claude"
@@ -112,7 +113,8 @@ export GEM_PATH="$GEM_HOME"
 
 ### --- GO --- ###
 export GOMODCACHE="$XDG_CACHE_HOME/go/mod"
-export GOPATH="$XDG_SCRIPTS_HOME/go"
+export GOPATH="$XDG_DATA_HOME/go"
+[ -d "$GOPATH/bin" ] && export PATH="$GOPATH/bin:$PATH"
 
 ### --- HISTORY --- ###
 export HISTFILE="$XDG_DATA_HOME/history/sh_history"
