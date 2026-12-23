@@ -2,6 +2,12 @@
 
 shopt -s nullglob globstar
 
+# Opened from a keybinding, so problems have to be reported on screen.
+fail() {
+  notify-send -u critical -- "🔑 $1" "$2"
+  exit 1
+}
+
 typeit=0
 if [[ $1 == "--type" ]]; then
   typeit=1
@@ -20,7 +26,13 @@ else
 fi
 
 prefix=${PASSWORD_STORE_DIR-~/.password-store}
+[[ -f $prefix/.gpg-id ]] ||
+  fail "Password store not found" "Nothing at $prefix. Run 'pass init <gpg-id>' or restore your store."
+
 password_files=("$prefix"/**/*.gpg)
+((${#password_files[@]})) ||
+  fail "Password store is empty" "Add an entry with 'pass insert <name>'."
+
 password_files=("${password_files[@]#"$prefix"/}")
 password_files=("${password_files[@]%.gpg}")
 
@@ -29,10 +41,10 @@ password=$(printf '%s\n' "${password_files[@]}" | $dmenu_cmd "$@")
 [[ -n $password ]] || exit
 
 if [[ $typeit -eq 0 ]]; then
-  pass show -c "$password" 2>/dev/null
+  pass show -c "$password" 2>/dev/null ||
+    fail "Could not copy password" "Decrypting or copying '$password' failed. Check your GPG key and passphrase."
 else
-  pass show "$password" | {
-    IFS= read -r pass
-    printf %s "$pass"
-  } | $xdotool
+  pass=$(pass show "$password" 2>/dev/null) ||
+    fail "Could not decrypt password" "Decrypting '$password' failed. Check your GPG key and passphrase."
+  printf %s "${pass%%$'\n'*}" | $xdotool
 fi

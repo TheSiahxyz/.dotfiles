@@ -27,6 +27,12 @@ if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
 fi
 
 passdir=${PASSWORD_STORE_DIR:-$HOME/.local/share/.password-store}
+if [ ! -f "$passdir/.gpg-id" ]; then
+  msg="Nothing at $passdir. Run 'pass init <gpg-id>' or restore your store."
+  printf 'Password store not found: %s\n' "$msg" >&2
+  command -v notify-send >/dev/null 2>&1 && notify-send -u critical -- "🔑 Password store not found" "$msg"
+  exit 1
+fi
 cd "$passdir"
 
 # Unlock the password for this session

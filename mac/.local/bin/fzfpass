@@ -27,6 +27,12 @@ if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
 fi
 
 passdir=${PASSWORD_STORE_DIR:-$HOME/.local/share/.password-store}
+if [ ! -f "$passdir/.gpg-id" ]; then
+  msg="Nothing at $passdir. Run 'pass init <gpg-id>' or restore your store."
+  printf 'Password store not found: %s\n' "$msg" >&2
+  osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Password store not found"' -e 'end run' "$msg" >/dev/null 2>&1
+  exit 1
+fi
 cd "$passdir"
 
 # Unlock the password for this session
