@@ -168,7 +168,6 @@
       "mcp__taskmaster-ai__update_subtask"
     ],
     "deny": [
-      "Bash(rm -rf:*)",
       "Read(**/*.gpg)",
       "Read(**/.gnupg/**/*)",
       "Read(**/.password-store/**/*)",
