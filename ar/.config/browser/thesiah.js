@@ -36,3 +36,5 @@ user_pref("ui.key.menuAccessKey", -1);
 // theme follows it) and ask websites for their dark mode (0=dark, 1=light, 2=follow browser theme)
 user_pref("ui.systemUsesDarkTheme", 1);
 user_pref("layout.css.prefers-color-scheme.content-override", 0);
+
+user_pref("xpinstall.signatures.required", false);
