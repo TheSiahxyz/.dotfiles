@@ -46,7 +46,7 @@ autocmd({ "FocusGained", "TermClose", "TermLeave" }, {
 autocmd("TextYankPost", {
 	group = augroup("highlight_yank"),
 	callback = function()
-		vim.highlight.on_yank()
+		vim.hl.on_yank()
 	end,
 })
 
@@ -242,10 +242,10 @@ autocmd("LspAttach", {
 			vim.lsp.buf.signature_help()
 		end, { buffer = e.buf, desc = "Signature help (lsp)" })
 		vim.keymap.set("n", "]d", function()
-			vim.diagnostic.goto_next()
+			require("TheSiahxyz.utils.diagnostic").jump(1)
 		end, { buffer = e.buf, desc = "Next diagnostic" })
 		vim.keymap.set("n", "[d", function()
-			vim.diagnostic.goto_prev()
+			require("TheSiahxyz.utils.diagnostic").jump(-1)
 		end, { buffer = e.buf, desc = "Previous diagnostic" })
 	end,
 })
@@ -297,8 +297,8 @@ autocmd("BufWritePost", {
 	group = augroup("bookmarks"),
 	pattern = { "bm-files", "bm-dirs" },
 	callback = function()
-		-- Execute the 'shortcuts' shell command
-		local result = vim.fn.system("shortcuts")
+		-- 'bmshortcuts', not 'shortcuts': the latter is Apple's Shortcuts CLI
+		local result = vim.fn.system("bmshortcuts")
 		-- Display an error message only if the 'shortcuts' command fails
 		if vim.v.shell_error ~= 0 then
 			-- Display an error message if the 'shortcuts' command fails
