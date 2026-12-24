@@ -401,18 +401,17 @@ download_video() {
 
   notify "🔍 Checking available formats…" "$_url"
   _choices="$(get_quality_choices "$_url")"
-  _video_ext="$(printf '%s\n' best ${_choices:+"$_choices"} section mp4 mkv | dmenu -i -p 'Choose a quality')" ||
-    die "⛔ Video encoding selection cancelled" ""
+  _quality="$(printf '%s\n' best ${_choices:+"$_choices"} section | dmenu -i -p 'Choose a quality')" ||
+    die "⛔ Quality selection cancelled" ""
 
   _format_val=""
-  _recode_ext=""
   _sections=""
-  case "$_video_ext" in
+  case "$_quality" in
   best)
     _format_val="bestvideo+bestaudio/best"
     ;;
   1440p* | 1080p*)
-    _format_val="$(format_quality "$_video_ext")"
+    _format_val="$(format_quality "$_quality")"
     ;;
   section)
     _format_val="bestvideo+bestaudio/best"
@@ -424,8 +423,7 @@ download_video() {
       die "⛔ Invalid section: $_sections" "Use START-END, e.g. 1:02:30-1:10:00, 10:00-20:00, 90-150, 30:00-inf (start must be before end)."
     ;;
   *)
-    _format_val="bestvideo+bestaudio/best"
-    _recode_ext="$_video_ext"
+    die "⛔ Unknown quality: $_quality" "Pick one of the menu entries."
     ;;
   esac
 
@@ -515,7 +513,7 @@ download_video() {
           --output "$_fmt_part"
       done
     fi
-  elif [ -n "$_recode_ext" ]; then
+  else
     # --concat-playlist never: Soop multi_video VODs can mix resolutions per
     # part (e.g. 1080p60 + 720p). yt-dlp's default concat is `ffmpeg -c copy`,
     # which corrupts everything after the first part boundary. Keep parts separate.
@@ -529,17 +527,6 @@ download_video() {
       --http-chunk-size 9M \
       --concat-playlist never \
       --embed-thumbnail \
-      --no-sponsorblock \
-      --format "$_format_val" \
-      --recode-video "$_recode_ext" \
-      --output "$_fmt"
-  else
-    enqueue "video" "$_url" "$_filename" \
-      "$_pl_flag" \
-      --buffer-size 1M \
-      --http-chunk-size 9M \
-      --embed-thumbnail \
-      --concat-playlist never \
       --no-sponsorblock \
       --format "$_format_val" \
       --output "$_fmt"
