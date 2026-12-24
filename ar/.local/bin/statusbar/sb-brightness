@@ -11,7 +11,7 @@ case $BLOCK_BUTTON in
 10) monitorbright -dec 5 ;;
 esac
 
-xrandr_verbose=$(xrandr --verbose)
+xrandr_verbose=$(xrandr --current --verbose)
 monitors=$(echo "$xrandr_verbose" | grep -i '\sconnected' | grep '[0-9]x[0-9]' | cut -d ' ' -f1)
 monitor_brightness=""
 for monitor in $monitors; do

@@ -86,7 +86,7 @@ fi
 if [ "$SHOW_MEMORY" = 1 ]; then
   cf="$CACHE_DIR/memory"
   if is_stale "$cf" "$INTERVAL_MEMORY"; then
-    width=$(xrandr | grep "\*" | awk '{print $1}' | sed 's/x[0-9]*//g' | head -n1)
+    width=$(xrandr --current | grep "\*" | awk '{print $1}' | sed 's/x[0-9]*//g' | head -n1)
     nvme_temp=$(sensors 2>/dev/null |
       awk '/Composite:/ {gsub(/[+°C]/,"",$2); print $2; exit}')
     if [ -n "$width" ] && [ "$width" -eq "$width" ] 2>/dev/null; then
