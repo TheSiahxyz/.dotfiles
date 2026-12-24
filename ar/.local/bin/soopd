@@ -5,7 +5,8 @@
 #        soopd    play the SOOP address in the clipboard
 
 usage="Usage: soopd [Channel ID|URL|VOD number] [mpv option...]
-Without arguments, plays the SOOP address in the clipboard."
+Without arguments, plays the SOOP address in the clipboard.
+Asks for the quality in dmenu unless --quality=<N> is given."
 
 case "${1:-}" in
 -h | --help)
@@ -33,6 +34,25 @@ if ! command -v soop >/dev/null 2>&1; then
   echo "soopd: soop is not installed" >&2
   exit 127
 fi
+
+case " $* " in
+*" --quality="*) ;;
+*)
+  # Live streams come only in these two; VODs have more.
+  case "${1#https://}" in
+  play.sooplive.com/*) list="Original 1080p" ;;
+  vod.sooplive.com/*) list="Original 1080p 720p 540p" ;;
+  *[!0-9]*) list="Original 1080p" ;;
+  *) list="Original 1080p 720p 540p" ;;
+  esac
+  # Escape cancels.
+  quality=$(printf '%s\n' $list | dmenu -i -p "Quality:") || exit 0
+  case "$quality" in
+  Original) ;;
+  *) set -- "$@" "--quality=$quality" ;;
+  esac
+  ;;
+esac
 
 exec setsid -f sh -c '
     id=$1
