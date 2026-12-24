@@ -14,16 +14,17 @@ return {
 		-- Your DBUI configuration
 		local home = vim.fn.expand("~")
 		vim.g.db_ui_use_nerd_fonts = 1
-		vim.g.dbs = {
-			-- firefox = "sqlite://" .. home .. "/.mozilla/firefox/si.default/places.sqlite",
-			-- librewolf = "sqlite://" .. home .. "/.librewolf/si.default/places.sqlite",
-			mysql = "mariadb://ms:password@localhost:5432/mysql",
-			postsql = "postgresql://ps:password@localhost:5432/postgresql",
-			dts = "postgresql://dts:dujinDTS2@localhost:5432/evcp",
-			dts_aws = "postgresql://dts:dujinDTS2@127.0.0.1:15432/evcp",
-			-- qutebrowser = "sqlite://" .. home .. "/.local/share/qutebrowser/history.sqlite",
-			-- sqlite = "sqlite://" .. home .. "/.local/share/db/sqlite.db",
-		}
+		-- Connections contain passwords, so they live outside this public repo:
+		-- { "name": "postgresql://user:password@host:port/db", ... }
+		local dbs_file = home .. "/.local/share/db/connections.json"
+		if vim.fn.filereadable(dbs_file) == 1 then
+			local ok, dbs = pcall(vim.json.decode, table.concat(vim.fn.readfile(dbs_file), "\n"))
+			if ok and type(dbs) == "table" then
+				vim.g.dbs = dbs
+			else
+				vim.notify("Invalid JSON: " .. dbs_file, vim.log.levels.WARN)
+			end
+		end
 		local wk = require("which-key")
 		wk.add({
 			mode = { "n" },
