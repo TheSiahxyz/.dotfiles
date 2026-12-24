@@ -1,7 +1,26 @@
 #!/bin/sh
 
+# "qndl -r" > all runs every song inside one job whose command never mentions
+# yt-dlp, so read the current song from that job's log instead.
+notify_restore() {
+  log=$(tsp -o "$1")
+  ids=$(sed -n 's/.*Extracting URL: .*[?&]v=\([A-Za-z0-9_-]\{11\}\).*/\1/p' "$log" 2>/dev/null)
+  if [ -z "$ids" ]; then
+    notify-send "🔽 Restoring songs" "Preparing..."
+    return
+  fi
+  id=$(printf '%s\n' "$ids" | tail -n 1)
+  titles="${XDG_DOTFILES_DIR:-$HOME/.dotfiles}/global/Music/.music_titles.txt"
+  title=$(awk -F'\t' -v id="$id" '$1 == id {print $2; exit}' "$titles" 2>/dev/null)
+  notify-send "🔽 Restoring song #$(printf '%s\n' "$ids" | wc -l)" "${title:-$id}
+Failed so far: $(grep -c '^ERROR:' "$log")"
+}
+
 notify_filenames() {
+  restore_id=$(tsp -l | awk '$2 == "running" && /--restore-all-worker/ {print $1; exit}')
+  [ -n "$restore_id" ] && notify_restore "$restore_id"
   while IFS= read -r line; do
+    [ -z "$line" ] && continue
     id=$(echo "$line" | awk '{print $1}')
     url=$(tsp -l | awk -v id="$id" 'flag && /notify-send/ {print $0; flag=0} $1 == id {flag=1}' | grep -o 'https://[^\"]*')
     if [ -n "$url" ]; then
@@ -15,7 +34,7 @@ notify_filenames() {
   done <<EOF
 $(tsp -l | awk '/running/ && /yt-dlp/')
 EOF
-  if [ -z "$url" ]; then
+  if [ -z "$url" ] && [ -z "$restore_id" ]; then
     notify-send "💤 No active yt-dlp downloads"
   fi
   pkill -RTMIN+24 "${STATUSBAR:-dwmblocks}"
@@ -32,7 +51,8 @@ case $BLOCK_BUTTON in
   notify_filenames
   notify-send "📝 Tasks module" "🤖: number of running/queued background tasks
 - Left click to show all tasks
-- Middle click to show the current task progress"
+- Middle click to show the current task progress
+- Right click to show the current download"
   ;;
 6) setsid -f "$TERMINAL" -e "$EDITOR" "$0" ;;
 esac
