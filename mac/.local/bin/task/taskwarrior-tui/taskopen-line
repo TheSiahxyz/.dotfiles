@@ -28,7 +28,7 @@ if [ -n "$task_description" ]; then
 fi
 
 # Capture the file name from the file path without the extension
-file_name=$(basename "$file_path" | awk -F '.' '{print $1}')
+file_name=$(basename "$file_path" | sed 's/\.[^.]*$//' | tr '.:' '__') # tmux allows neither in a name
 dir_name=$(dirname "$file_path")
 
 # Check if directory exists
@@ -37,13 +37,13 @@ if [ ! -d "$dir_name" ]; then
 fi
 
 # Create a new tmux session which opens the file with neovim at the specific line number
-cd "$dir_name" && tmux new-session -d -s "$file_name" "nvim +$line_number $file_path"
+cd "$dir_name" && tmux new-session -d -s "$file_name" nvim "+$line_number" "$file_path"
 
 # Attach to the new session
-tmux switch-client -t "$file_name"
+tmux switch-client -t "=$file_name:"
 
 # Wait for the session to be closed, either by the user or some other way
-while tmux has-session -t "$file_name" 2>/dev/null; do
+while tmux has-session -t "=$file_name:" 2>/dev/null; do
   sleep 1
 done
 

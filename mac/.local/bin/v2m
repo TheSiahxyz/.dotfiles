@@ -3,9 +3,9 @@
 # Extract MP3 audio from a video file
 
 if [ $# -eq 0 ]; then
-    echo "Usage: video2mp3 <input_file> [output_file]"
-    echo "Example: video2mp3 video.mp4"
-    echo "Example: video2mp3 video.mp4 audio.mp3"
+    echo "Usage: ${0##*/} <input_file> [output_file]"
+    echo "Example: ${0##*/} video.mp4"
+    echo "Example: ${0##*/} video.mp4 audio.mp3"
     exit 1
 fi
 

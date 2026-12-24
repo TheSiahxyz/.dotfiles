@@ -46,7 +46,7 @@ done <"$file"
 sorted=$(printf '%b' "$functions" | sort)
 
 # Print out the sorted functions with aliases and comments in a readable format
-formatted=$(printf '%b' "$sorted" | while IFS='|' read -r f_name alias_name comment; do
+formatted=$(printf '%b\n' "$sorted" | while IFS='|' read -r f_name alias_name comment; do
   if [ -n "$alias_name" ]; then
     printf 'fn: %-30s - %s (alias: %s)\n' "$f_name" "$comment" "$alias_name"
   else
@@ -60,7 +60,7 @@ selected=$(printf '%b' "$formatted" | fzf-tmux --header "Select a function:" --r
 # Check if a function was selected
 if [ -n "$selected" ]; then
   # Extract the function name
-  f_name=$(echo "$selected" | cut -d ' ' -f 2 | sed 's/[[:space:]]\+//g')
+  f_name=$(echo "$selected" | cut -d ' ' -f 2 | tr -d '[:space:]')
 
   # Get the line number of the function definition
   line_number=$(grep -n "^function $f_name(" "$file" | cut -d ':' -f 1)

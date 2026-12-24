@@ -21,7 +21,7 @@ usage() {
 [ -z "$3" ] && echo "Target duration missing" && usage
 
 file="$1"
-filename="${file%%.*}"
+filename="${file%.*}"
 ext="${file##*.}"
 num=1
 
@@ -36,6 +36,10 @@ else
 fi
 
 # Perform the cut using ffmpeg
-ffmpeg -hide_banner -ss "$2" -to "$3" -i "$file" -c copy "$new_filename"
+# (-t is a duration; -to would be an absolute end position)
+ffmpeg -hide_banner -ss "$2" -t "$3" -i "$file" -c copy "$new_filename" || {
+  echo "Failed to cut $file" >&2
+  exit 1
+}
 
 echo "Created file: $new_filename"

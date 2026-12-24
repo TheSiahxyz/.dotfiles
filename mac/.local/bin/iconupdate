@@ -9,6 +9,8 @@ icons="${XDG_DOTFILES_DIR:-$HOME/.dotfiles}/global/.local/share/thesiah/chars/fo
 version="$1"
 [ -z "$version" ] && command -v pacman >/dev/null &&
   version="$(pacman -Q ttf-font-awesome 2>/dev/null | sed 's/^[^ ]* //;s/^[0-9]*://;s/-[^-]*$//')"
+[ -z "$version" ] && command -v brew >/dev/null &&
+  version="$(brew list --cask --versions font-fontawesome 2>/dev/null | awk '{print $2}')"
 version="${version:-HEAD}"
 
 json="$(mktemp)" || exit 1

@@ -9,11 +9,11 @@ while read -r url; do
   [ -z "$url" ] && continue
   filename=$(basename "$url")
   filepath="${dest}/${filename}"
-  tarpath=$(echo "$filepath" | sed 's/.zip//;s/.tar.gz//;s/.tgz//;s/.tar.bz2//;s/.tbz2//;s/.tar.xz//;s/.txz//')
+  tarpath=$(echo "$filepath" | sed 's/\.zip$//;s/\.tar\.[a-z0-9]*$//;s/\.t[gbx]z2*$//')
 
   # Download only if the file does not exist
   if [ ! -d "$tarpath" ]; then
-    curl -L "$url" -o "$filepath"
+    curl -fL "$url" -o "$filepath" || continue
     case "$filename" in
     *.zip)
       unzip -o "$filepath" -d "$dest"

@@ -5,7 +5,14 @@
 # every single one of them with one command! This is bound to super + shift + p
 # (with other things) by default and is used in some other places.
 
+# macOS ships nc(1), which can talk to the sockets when socat is not installed.
+if command -v socat >/dev/null 2>&1; then
+  send='socat - "UNIX-CONNECT:$1"'
+else
+  send='nc -w 1 -U "$1"'
+fi
+
 find /tmp/mpvSockets -type s -exec sh -c '
 	echo "{ \"command\": [\"set_property\", \"pause\", true] }" \
-		| socat - "UNIX-CONNECT:$1" >/dev/null 2>&1
-' sh {} \;
+		| '"$send"' >/dev/null 2>&1
+' sh {} \; 2>/dev/null

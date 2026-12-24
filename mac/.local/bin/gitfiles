@@ -8,17 +8,21 @@ get_full_file_list() {
 }
 
 handle_fzf_error() {
-  if [ $? -eq 130 ]; then
+  code=$?
+  if [ "$code" -eq 130 ]; then
     # If fzf-tmux was interrupted by Ctrl+C (exit code 130), exit gracefully
     exit 0
   else
     # Otherwise, re-raise the error
-    return $?
+    return "$code"
   fi
 }
 
 # Get the repository root path and change to the repo root directory
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  echo "Not a git repository." >&2
+  exit 1
+}
 cd "$repo_root" || {
   echo "Failed to change to repository root directory"
   exit 1
@@ -41,12 +45,12 @@ else
   remote="origin"
 fi
 
-merge_base=$(git merge-base HEAD "$base_branch")
+merge_base=$(git merge-base HEAD "$base_branch" 2>/dev/null) || merge_base=HEAD
 file_list=$(git log --pretty=format: --name-only -n 30 | grep . | awk '!seen[$0]++' | head -n 30)
 
 # Generate the file list and verify each file path
 existing_files=$(echo "$file_list" | while IFS= read -r file; do
-  [ -f "$file" ] && echo "$repo_root/$file"
+  if [ -f "$file" ]; then echo "$repo_root/$file"; fi
 done)
 
 # Use fzf-tmux to select from the sorted list

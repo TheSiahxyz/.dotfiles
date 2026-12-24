@@ -1,10 +1,12 @@
 #!/bin/sh
 
-completed_torrents=$(transmission-remote -n "$USER" -l | grep 100% | awk '{print $1}')
+completed_torrents=$(transmission-remote -n "$USER" -l | grep 100% | awk '{print $1}' | tr -d '*')
 if [ -n "$completed_torrents" ]; then
   for torrent_id in $completed_torrents; do
     transmission-remote -n "$USER" -t "$torrent_id" -r
   done
-  osascript -e "display notification \"Torrent(s) $TR_TORRENT_NAME has completed downloading. Deleting torrent files.\" with title \"✅ Transmission-daemon\""
-  [ -z "$(transmission-remote -n "$USER" -l | grep -v "Sum:")" ] && killall transmission-daemon && osascript -e "display notification \"❌ Transmission-daemon disabled.\" with title \"dotfiles\""
+  # The name goes in as an argument: quotes in it would break the script
+  osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "✅ Transmission-daemon"' -e 'end run' \
+    "Torrent(s) $TR_TORRENT_NAME has completed downloading. Deleting torrent files."
+  [ -z "$(transmission-remote -n "$USER" -l | grep -vE '^ *ID|^Sum:')" ] && killall transmission-daemon && osascript -e "display notification \"❌ Transmission-daemon disabled.\" with title \"dotfiles\""
 fi

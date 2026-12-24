@@ -7,6 +7,7 @@ while getopts "hc" o; do case "${o}" in
   c) extracthere="True" ;;
   *) printf 'Options:\n   -c: Extract archive into current directory rather than a new one.\n' && exit ;;
   esac done
+shift $((OPTIND - 1))
 
 if [ -z "$extracthere" ]; then
   archive="$(readlink -f "$*")" &&
@@ -14,18 +15,19 @@ if [ -z "$extracthere" ]; then
     mkdir -p "$directory" &&
     cd "$directory" || exit
 else
-  archive="$(readlink -f "$(echo "$*" | cut -d' ' -f2)")"
+  archive="$(readlink -f "$*")"
 fi
 
 [ "$archive" = "" ] && printf 'Give archive to extract as argument.\n' && exit
 
 if [ -f "$archive" ]; then
   case "$archive" in
-  *.tar.bz2 | *.tar.xz | *.tbz2) tar xvjf "$archive" ;;
+  *.tar.bz2 | *.tar.xz | *.tar.zst | *.tbz2 | *.txz) tar xvf "$archive" ;;
   *.tar.gz | *.tgz) tar xvzf "$archive" ;;
+  *.zst) unzstd "$archive" ;;
   *.lzma) unlzma "$archive" ;;
   *.bz2) bunzip2 "$archive" ;;
-  *.rar) unrar x -ad "$archive" ;;
+  *.rar) if command -v unrar >/dev/null 2>&1; then unrar x "$archive"; else tar xvf "$archive"; fi ;;
   *.gz) gunzip "$archive" ;;
   *.tar) tar xvf "$archive" ;;
   *.zip | *.jar | *.war) unzip "$archive" ;;

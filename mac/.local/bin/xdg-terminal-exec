@@ -12,6 +12,8 @@ set -e
 # Homebrew is not on launchd's PATH, and GUI callers inherit that bare PATH.
 [ -d /opt/homebrew/bin ] && PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
 [ -d /usr/local/bin ] && PATH="/usr/local/bin:/usr/local/sbin:$PATH"
+# The app bundles themselves, in case no CLI symlink was installed.
+PATH="$PATH:/Applications/kitty.app/Contents/MacOS:/Applications/WezTerm.app/Contents/MacOS:/Applications/Alacritty.app/Contents/MacOS"
 export PATH
 
 # Tried in order when $TERMINAL is unset or not installed.

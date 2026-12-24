@@ -32,6 +32,7 @@ files=$(fzf \
     mime=\$(file --mime-type -b \"\$target\" 2>/dev/null);
     case \"\$mime\" in
       image/*)
+        command -v ueberzugpp >/dev/null 2>&1 || { file -b \"\$target\"; exit 0; };
         ueberzugpp cmd -s $SOCKET -i fzfpreview -a add -x \$FZF_PREVIEW_LEFT -y \$FZF_PREVIEW_TOP --max-width \$FZF_PREVIEW_COLUMNS --max-height \$FZF_PREVIEW_LINES -f \"\$target\";
         exit 0;;
     esac;
@@ -72,6 +73,7 @@ files=$(fzf \
     unstaged=substr(\$0,2,1);
     file=substr(\$0,4);
     gsub(/^ +/, \"\", file);
+    sub(/^.* -> /, \"\", file); gsub(/^\"|\"\$/, \"\", file);
     if (file == \"\") next;
     if (staged == \"?\" && unstaged == \"?\") icon=\"📄\";
     else if (staged == \"!\" && unstaged == \"!\") icon=\"❌\";

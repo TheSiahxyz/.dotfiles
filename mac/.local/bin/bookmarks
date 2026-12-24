@@ -7,6 +7,7 @@ usage() {
   echo ""
   echo "Options:"
   echo "  -h        : Show this message"
+  echo "  -a        : Add a URL to snippets/urls"
   echo "  -b        : Open a browser bookmark"
   echo "  -c        : Copy a URL from snippets/urls to the clipboard"
   echo "  -o        : Get a URL from snippets/urls and open it in a new browser window"
@@ -33,11 +34,15 @@ addurls() {
   printf 'Enter a url: ' >&2
   read -r url || exit 1
   [ -z "$url" ] && printf "Error: url must be provided\n\n" && exit 0
+  case "$url" in
+  http://* | https://*) ;;
+  *) url="https://$url" ;;
+  esac
 
   printf 'Enter a description of the url: ' >&2
   read -r description || exit 1
-  [ -z "$description" ] && echo "https://$url" >>~/.local/share/thesiah/urls
-  [ -n "$description" ] && echo "$description https://$url" >>~/.local/share/thesiah/urls
+  [ -z "$description" ] && echo "$url" >>~/.local/share/thesiah/urls
+  [ -n "$description" ] && echo "$description $url" >>~/.local/share/thesiah/urls
 }
 
 opentool() {
@@ -62,105 +67,117 @@ opentool() {
   esac
 }
 
+# BROWSER is "open -a Firefox" on macOS: a command line, not a program name.
+# Options only reach the app through `open -n ... --args`; a browser that is
+# already running takes them over from the short-lived new instance.
+BROWSER="${BROWSER:-open -a Firefox}"
+browser_lc=$(printf '%s' "$BROWSER" | tr '[:upper:]' '[:lower:]')
+
+runbrowser() {
+  case "$BROWSER" in
+  "open -a "*) open -na "${BROWSER#open -a }" --args "$@" ;;
+  *) "$BROWSER" "$@" ;;
+  esac
+}
+
 openwindow() {
-  if [ "$1" = "private" ]; then
-    case "$BROWSER" in
-    *qutebrowser*) "$BROWSER" --target private-window "$url" ;;
-    *firefox* | *librewolf*) "$BROWSER" --private-window "$url" ;;
-    esac
-  else
-    case "$BROWSER" in
-    *qutebrowser*) "$BROWSER" --target window "$url" ;;
-    *firefox* | *librewolf*) "$BROWSER" --new-window "$url" ;;
-    esac
-  fi
+  case "$browser_lc" in
+  *qutebrowser*)
+    if [ "$1" = "private" ]; then
+      runbrowser --target private-window "$url"
+    else
+      runbrowser --target window "$url"
+    fi
+    ;;
+  *firefox* | *librewolf*)
+    if [ "$1" = "private" ]; then
+      runbrowser --private-window "$url"
+    else
+      runbrowser --new-window "$url"
+    fi
+    ;;
+  *)
+    [ "$1" = "private" ] && echo "No private window support for: $BROWSER" >&2 && exit 1
+    open "$url"
+    ;;
+  esac
+}
+
+# Resolve the default profile dir from the [Install] section of profiles.ini
+mozilla_db() {
+  root="$HOME/Library/Application Support/$1"
+  profile=$(awk -F= '/^\[Install/ {found=1} found && /^Default=/ {print $2; exit}' "$root/profiles.ini")
+  case "$profile" in
+  /*) printf '%s' "$profile/places.sqlite" ;;
+  *) printf '%s' "$root/$profile/places.sqlite" ;;
+  esac
 }
 
 openinbrowser() {
-  # Resolve the default profile dir from the [Install] section of profiles.ini
-  case $BROWSER in
-  *firefox*)
-    profiles_ini_path="$HOME/Library/Application Support/Firefox/profiles.ini"
-    profile=$(awk -F= '/^\[Install/ {found=1} found && /^Default=/ {print $2; exit}' "$profiles_ini_path")
-    case "$profile" in
-    /*) profile_dir="$profile" ;;
-    *) profile_dir="$HOME/Library/Application Support/Firefox/$profile" ;;
-    esac
-    db_path="$profile_dir/places.sqlite"
-    ;;
-  *librewolf*)
-    profiles_ini_path="$HOME/Library/Application Support/LibreWolf/profiles.ini"
-    profile=$(awk -F= '/^\[Install/ {found=1} found && /^Default=/ {print $2; exit}' "$profiles_ini_path")
-    case "$profile" in
-    /*) profile_dir="$profile" ;;
-    *) profile_dir="$HOME/Library/Application Support/LibreWolf/$profile" ;;
-    esac
-    db_path="$profile_dir/places.sqlite"
-    ;;
+  case "$browser_lc" in
+  *firefox*) db_path=$(mozilla_db Firefox) ;;
+  *librewolf*) db_path=$(mozilla_db librewolf) ;;
   *qutebrowser*)
-    profile_dir="${XDG_DATA_HOME:-${HOME}/.local/share}/qutebrowser"
-    db_path="$profile_dir/history.sqlite"
+    # qutebrowser keeps its bookmarks in text files, which geturls reads
+    case "$1" in
+    private*) geturls "to open in private $BROWSER" && openwindow private && exit ;;
+    *bookmark*) geturls "to open in $BROWSER" && openwindow && exit ;;
+    esac
+    db_path="$HOME/Library/Application Support/qutebrowser/history.sqlite"
+    [ -f "$db_path" ] || db_path="${XDG_DATA_HOME:-${HOME}/.local/share}/qutebrowser/history.sqlite"
     ;;
-  *) echo "Default browser path is needed." && exit ;;
+  *) echo "Unsupported browser: $BROWSER" >&2 && exit 1 ;;
   esac
+  [ -f "$db_path" ] || { echo "Not found: $db_path" >&2 && exit 1; }
 
-  tmp_file="$(mktemp)"
+  # Query a copy, as a running browser locks its database. The latest entries are
+  # still in the -wal file next to it.
+  tmp_dir="$(mktemp -d)" || exit 1
+  trap 'rm -rf "$tmp_dir"' EXIT
+  tmp_file="$tmp_dir/db.sqlite"
   cp -f "$db_path" "$tmp_file"
-
-  type fzf >/dev/null 2>&1 &&
-    selection="fzf --layout=reverse --height 40%% --prompt \"Choose a $1 to open: \"" ||
-    selection="fzf-tmux --reverse --cycle --ansi --delimiter='|' --with-nth=1..-2"
+  [ -f "$db_path-wal" ] && cp -f "$db_path-wal" "$tmp_file-wal"
 
   cols=$((${COLUMNS:-90} / 3))
   case "$1" in
   *bookmark*)
-    case "$BROWSER" in
-    qutebrowser) bookmarks -o ;;
-    *firefox* | *librewolf*)
-      sqlite_query="
-      SELECT substr(b.title, 1, $cols) || ' | ' || p.url AS bookmark
+    sqlite_query="
+      SELECT substr(b.title, 1, $cols) || ' | ' || p.url
       FROM moz_bookmarks b
       JOIN moz_places p ON b.fk = p.id
       WHERE b.type = 1 AND p.url LIKE 'http%' AND b.title NOT NULL
-      ORDER BY b.title;
-      "
-      ;;
-    *qutebrowser*) geturls && openwindow && exit ;;
-    esac
+      ORDER BY b.title;"
     ;;
   *history*)
-    case "$BROWSER" in
+    case "$browser_lc" in
     *qutebrowser*)
       sqlite_query="
-      SELECT substr(h.title, 1, $cols) || ' | ' || h.url AS bookmark
+      SELECT substr(coalesce(h.title, ''), 1, $cols) || ' | ' || h.url
       FROM CompletionHistory h
       ORDER BY h.last_atime DESC
-      LIMIT 100;
-      "
+      LIMIT 100;"
       ;;
-    *firefox* | *librewolf*)
+    *)
       sqlite_query="
-      SELECT substr(p.title, 1, $cols) || ' | ' || p.url
+      SELECT substr(coalesce(p.title, ''), 1, $cols) || ' | ' || p.url
       FROM moz_places p
       JOIN moz_historyvisits hv ON hv.place_id = p.id
-      ORDER BY hv.visit_date DESC
-      LIMIT 100;
-      "
+      GROUP BY p.id
+      ORDER BY max(hv.visit_date) DESC
+      LIMIT 100;"
       ;;
     esac
     ;;
   esac
-  choice=$(sqlite3 "$tmp_file" "$sqlite_query" | eval "$selection" | cut -d'|' -f2 | sed 's|.*\(https://\)|\1|' | xargs)
-  if [ -n "$choice" ]; then
-    if echo "$1" | grep -q "private"; then
-      "$BROWSER" --private-window "$choice"
-    else
-      opentool "$choice"
-    fi
-  else
-    exit
-  fi
-  rm "$tmp_file"
+
+  # A URL holds no spaces, so everything up to the last " | " is the title
+  url=$(sqlite3 "$tmp_file" "$sqlite_query" |
+    fzf --layout=reverse --height 40% --prompt "Choose a $1 to open: " | sed 's/.* | //')
+  [ -z "$url" ] && exit
+  case "$1" in
+  private*) openwindow private ;;
+  *) opentool "$url" ;;
+  esac
 }
 
 geturls() {
@@ -173,28 +190,33 @@ geturls() {
     }' | fzf --layout=reverse --height 40% --prompt "Choose an alias $1: ")
 
   [ -z "$choice" ] && exit
-  url=$(echo "$urls" | grep -v -e '^#' -e '^$' | awk -v choice="$choice" '
+  url=$(echo "$urls" | grep -v -e '^#' -e '^$' | choice="$choice" awk '
     {
       if ($1 ~ /^https?:\/\//) { url = $1; alias = substr($0, index($0, $2)) }  # Case 2
       else { alias = substr($0, 1, length($0) - length($NF) - 1); url = $NF }    # Case 1
-      if (alias == choice) print url
+      if (alias == ENVIRON["choice"]) { print url; exit }
     }')
 }
 
 copytoclipboard() {
   printf "%s" "$url" | pbcopy
-  osascript -e "display notification \"$url\" with title \"'$choice' copied to clipboard\"" >/dev/null 2>&1
+  osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' \
+    "'$choice' copied to clipboard" "$url" >/dev/null 2>&1
 }
 
 # xdotool has no macOS equivalent; System Events keystroke is the stand-in.
 # It needs Accessibility permission for the calling app (System Settings →
 # Privacy & Security → Accessibility).
+#
+# Typed from the background after a moment: AeroSpace runs this in a window of its
+# own, which would receive the keystrokes if it had not closed by then.
 typeurl() {
-  osascript -e "tell application \"System Events\" to keystroke \"$(printf '%s' "$url" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')\"" ||
-    {
-      echo "Could not type the URL. Grant Accessibility permission to your terminal." >&2
-      exit 1
-    }
+  # shellcheck disable=SC2016
+  nohup sh -c '
+    sleep 0.7
+    osascript -e "on run argv" -e "tell application \"System Events\" to keystroke (item 1 of argv)" -e "end run" "$1" ||
+      osascript -e "display notification \"Grant Accessibility permission to your terminal.\" with title \"Could not type the URL\""
+  ' sh "$url" >/dev/null 2>&1 &
 }
 
 [ $# -eq 0 ] && usage && exit 1

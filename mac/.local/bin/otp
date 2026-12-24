@@ -14,7 +14,7 @@ notify() {
 	osascript -e "display notification \"$2\" with title \"$1\"" >/dev/null 2>&1
 }
 
-dir="${PASSWORD_STORE_DIR}"
+dir="${PASSWORD_STORE_DIR:-$HOME/.password-store}"
 
 choice="$({
 	echo "🆕add"
@@ -29,10 +29,11 @@ case $choice in
 
 	# System mktemp/rm by path: GNU coreutils, first in PATH when installed,
 	# rejects `mktemp -t name` and has no `rm -P`.
-	temp="$(/usr/bin/mktemp -t otpqr).png"
+	base="$(/usr/bin/mktemp -t otpqr)"
+	temp="$base.png"
 	otp="otp-test-script"
 	# no shred(1) on macOS; rm -P overwrites before unlinking.
-	trap '/bin/rm -Pf "$temp"; pass rm -f $otp' HUP INT QUIT TERM EXIT
+	trap '/bin/rm -Pf "$base" "$temp"; pass rm -f $otp' HUP INT QUIT TERM EXIT
 
 	notify "Scan the image." "Scan the OTP QR code."
 
@@ -45,7 +46,7 @@ case $choice in
 			printf 'Give this One Time Password a one-word name: ' >&2
 			read -r name || exit 1
 			[ -z "$name" ] && exit 0
-			echo "$name" | grep -q -- "^[A-Za-z0-9-]\+$" && break
+			echo "$name" | grep -qE -- "^[A-Za-z0-9-]+$" && break
 		done
 		pass mv "$otp" "$name-otp"
 		notify "Successfully added." "$name-otp has been created."

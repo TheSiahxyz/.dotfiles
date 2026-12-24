@@ -74,7 +74,9 @@ fi
 
 # Extract entries whose last cached status is corrupt (mtime, size, path).
 # The cache is append-only, so a path may appear on several lines; last wins.
-mapfile -t entries < <(
+# (no mapfile: macOS ships bash 3.2)
+entries=()
+while IFS= read -r line; do entries+=("$line"); done < <(
   awk -F'\t' '
         NF>=5 {
             p=$5; for (i=6; i<=NF; i++) p = p "\t" $i
@@ -112,7 +114,8 @@ for line in "${entries[@]}"; do
 done
 
 printf 'Corrupt files (%d):\n' "${#targets[@]}"
-for p in "${targets[@]}"; do printf '  %s\n' "$p"; done
+# ${a[@]+...}: bash 3.2 calls an empty array unbound under set -u
+for p in ${targets[@]+"${targets[@]}"}; do printf '  %s\n' "$p"; done
 
 if [ "${#skipped[@]}" -gt 0 ]; then
   printf '\nSkipped (%d):\n' "${#skipped[@]}"

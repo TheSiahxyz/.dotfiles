@@ -6,7 +6,7 @@ set -e
 # Check docker is available and accessible
 if ! docker ps >/dev/null 2>&1; then
     echo "[ERROR] Cannot access Docker daemon" >&2
-    echo "[WARNING] Make sure you are in the 'docker' group or run: newgrp docker" >&2
+    echo "[WARNING] Is Docker Desktop (or colima) running?" >&2
     exit 1
 fi
 
@@ -88,6 +88,10 @@ find_drizzle_migrations() {
     return 1
 }
 
+# Exit status of the last database command; set -e would otherwise leave before
+# the error message
+rc=0
+
 # Parse command line arguments
 MIGRATE_MODE=0
 GENERATE_MODE=0
@@ -120,7 +124,7 @@ fi
 
 # Handle generate step (runs before container selection)
 if [ "$GENERATE_MODE" = 1 ]; then
-    git_root=$(git rev-parse --show-toplevel 2>/dev/null)
+    git_root=$(git rev-parse --show-toplevel 2>/dev/null) || true
     if [ -n "$git_root" ]; then
         project_dir="$git_root"
         echo "[INFO] Found git root: $git_root"
@@ -149,7 +153,7 @@ if [ "$GENERATE_MODE" = 1 ]; then
 fi
 
 # Get database containers and save to temp file
-TMP_FILE="/tmp/ddb_$$.tmp"
+TMP_FILE="${TMPDIR:-/tmp}/ddb_$$.tmp"
 trap 'rm -f "$TMP_FILE"' EXIT
 
 docker ps --format "{{.ID}}|{{.Names}}|{{.Image}}|{{.Status}}" | \
@@ -181,12 +185,12 @@ done < "$TMP_FILE"
 echo ""
 total=$(wc -l < "$TMP_FILE")
 if [ "$total" -eq 1 ]; then
-    echo -n "Select container [1]: "
-    read selection
+    printf "%s" "Select container [1]: "
+    read -r selection
     selection="${selection:-1}"
 else
-    echo -n "Select container (1-$total): "
-    read selection
+    printf "%s" "Select container (1-$total): "
+    read -r selection
 fi
 
 # Validate selection
@@ -218,7 +222,7 @@ if [ "$MIGRATE_MODE" = 1 ]; then
     echo "[INFO] Searching for drizzle migration files..."
     echo ""
 
-    SQL_FILES_TMP="/tmp/ddb_sql_files_$$.tmp"
+    SQL_FILES_TMP="${TMPDIR:-/tmp}/ddb_sql_files_$$.tmp"
     trap 'rm -f "$TMP_FILE" "$SQL_FILES_TMP"' EXIT
 
     if ! find_drizzle_migrations > "$SQL_FILES_TMP"; then
@@ -243,8 +247,8 @@ if [ "$MIGRATE_MODE" = 1 ]; then
 
     echo ""
     sql_total=$(wc -l < "$SQL_FILES_TMP")
-    echo -n "Select SQL file(s) to execute (e.g. 3 or 3,5,7 or 3-7) [1-$sql_total]: "
-    read sql_selection
+    printf "%s" "Select SQL file(s) to execute (e.g. 3 or 3,5,7 or 3-7) [1-$sql_total]: "
+    read -r sql_selection
 
     if [ -z "$sql_selection" ]; then
         echo "[ERROR] No selection provided" >&2
@@ -252,7 +256,7 @@ if [ "$MIGRATE_MODE" = 1 ]; then
     fi
 
     # Parse selection into reverse-sorted list (highest number first = oldest file first)
-    SELECTED_TMP="/tmp/ddb_selected_$$.tmp"
+    SELECTED_TMP="${TMPDIR:-/tmp}/ddb_selected_$$.tmp"
     trap 'rm -f "$TMP_FILE" "$SQL_FILES_TMP" "$SELECTED_TMP"' EXIT
 
     # Split by comma and expand ranges
@@ -317,16 +321,16 @@ if [ "$MIGRATE_MODE" = 1 ]; then
 
     echo ""
     if [ "$selected_count" -gt 1 ]; then
-        echo -n "Execute $selected_count migrations? (y/N): "
+        printf "%s" "Execute $selected_count migrations? (y/N): "
     else
-        echo -n "Execute this migration? (y/N): "
+        printf "%s" "Execute this migration? (y/N): "
     fi
-    read confirm
+    read -r confirm
 
     case "$confirm" in
         y|Y|yes|YES)
             # Build per-file SQL temps for sequential execution
-            QUERY_TMP_DIR="/tmp/ddb_queries_$$"
+            QUERY_TMP_DIR="${TMPDIR:-/tmp}/ddb_queries_$$"
             mkdir -p "$QUERY_TMP_DIR"
             trap 'rm -f "$TMP_FILE" "$SQL_FILES_TMP" "$SELECTED_TMP"; rm -rf "$QUERY_TMP_DIR"' EXIT
 
@@ -334,7 +338,7 @@ if [ "$MIGRATE_MODE" = 1 ]; then
             while IFS= read -r num; do
                 sql_file_path=$(sed -n "${num}p" "$SQL_FILES_TMP")
                 migrate_seq=$((migrate_seq + 1))
-                { printf 'BEGIN;\n'; cat "$sql_file_path"; printf '\nCOMMIT;\n'; } > "$QUERY_TMP_DIR/${migrate_seq}_$(basename "$sql_file_path")"
+                { printf 'BEGIN;\n'; cat "$sql_file_path"; printf '\nCOMMIT;\n'; } > "$QUERY_TMP_DIR/$(printf '%03d' "$migrate_seq")_$(basename "$sql_file_path")"
             done < "$SELECTED_TMP"
 
             query="__MIGRATE__"
@@ -346,8 +350,8 @@ if [ "$MIGRATE_MODE" = 1 ]; then
     esac
 else
     # Normal mode - ask for query or interactive shell
-    echo -n "Enter query (or press Enter for interactive shell): "
-    read query
+    printf "%s" "Enter query (or press Enter for interactive shell): "
+    read -r query
 fi
 
 if [ -z "$query" ]; then
@@ -357,14 +361,15 @@ if [ -z "$query" ]; then
 
     case "$db_type" in
         postgres)
-            db_name=$(docker exec "$container_id" sh -c 'echo $POSTGRES_DB' 2>/dev/null || echo "postgres")
-            user=$(docker exec "$container_id" sh -c 'echo $POSTGRES_USER' 2>/dev/null || echo "postgres")
+            db_name=$(docker exec "$container_id" sh -c 'echo ${POSTGRES_DB:-${POSTGRES_USER:-postgres}}' 2>/dev/null || echo "postgres")
+            user=$(docker exec "$container_id" sh -c 'echo ${POSTGRES_USER:-postgres}' 2>/dev/null || echo "postgres")
             docker exec -it "$container_id" psql -U "$user" -d "$db_name"
             ;;
         mysql)
             db_name=$(docker exec "$container_id" sh -c 'echo $MYSQL_DATABASE' 2>/dev/null || echo "")
-            user=$(docker exec "$container_id" sh -c 'echo $MYSQL_USER' 2>/dev/null || echo "root")
+            user=$(docker exec "$container_id" sh -c 'echo ${MYSQL_USER:-root}' 2>/dev/null || echo "root")
             password=$(docker exec "$container_id" sh -c 'echo $MYSQL_ROOT_PASSWORD' 2>/dev/null || echo "")
+            [ -z "$password" ] || user="root" # it is root's password
 
             if [ -n "$password" ]; then
                 docker exec -it "$container_id" mysql -u"$user" -p"$password" ${db_name:+-D "$db_name"}
@@ -373,7 +378,7 @@ if [ -z "$query" ]; then
             fi
             ;;
         mongo)
-            db_name=$(docker exec "$container_id" sh -c 'echo $MONGO_INITDB_DATABASE' 2>/dev/null || echo "test")
+            db_name=$(docker exec "$container_id" sh -c 'echo ${MONGO_INITDB_DATABASE:-test}' 2>/dev/null || echo "test")
             docker exec -it "$container_id" mongosh "$db_name"
             ;;
         redis)
@@ -391,16 +396,16 @@ else
 
     case "$db_type" in
         postgres)
-            db_name=$(docker exec "$container_id" sh -c 'echo $POSTGRES_DB' 2>/dev/null || echo "postgres")
-            user=$(docker exec "$container_id" sh -c 'echo $POSTGRES_USER' 2>/dev/null || echo "postgres")
+            db_name=$(docker exec "$container_id" sh -c 'echo ${POSTGRES_DB:-${POSTGRES_USER:-postgres}}' 2>/dev/null || echo "postgres")
+            user=$(docker exec "$container_id" sh -c 'echo ${POSTGRES_USER:-postgres}' 2>/dev/null || echo "postgres")
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
                 for qfile in $(ls "$QUERY_TMP_DIR"/*.sql | sort -n); do
                     fname=$(basename "$qfile" | sed 's/^[0-9]*_//')
                     echo "[INFO] Executing: $fname"
-                    docker exec -i "$container_id" psql -v ON_ERROR_STOP=1 -U "$user" -d "$db_name" < "$qfile"
-                    if [ $? -ne 0 ]; then
+                    docker exec -i "$container_id" psql -v ON_ERROR_STOP=1 -U "$user" -d "$db_name" < "$qfile" || rc=$?
+                    if [ "$rc" -ne 0 ]; then
                         echo ""
                         echo "[ERROR] Migration failed: $fname" >&2
                         migrate_failed=1
@@ -414,10 +419,9 @@ else
                 fi
                 echo "[SUCCESS] All migrations executed successfully"
             else
-                docker exec -it "$container_id" psql -U "$user" -d "$db_name" -c "$query"
-                psql_exit=$?
+                docker exec -it "$container_id" psql -U "$user" -d "$db_name" -c "$query" || rc=$?
 
-                if [ "$psql_exit" -eq 0 ]; then
+                if [ "$rc" -eq 0 ]; then
                     echo ""
                     echo "[SUCCESS] Query executed successfully"
                 else
@@ -429,8 +433,9 @@ else
             ;;
         mysql)
             db_name=$(docker exec "$container_id" sh -c 'echo $MYSQL_DATABASE' 2>/dev/null || echo "")
-            user=$(docker exec "$container_id" sh -c 'echo $MYSQL_USER' 2>/dev/null || echo "root")
+            user=$(docker exec "$container_id" sh -c 'echo ${MYSQL_USER:-root}' 2>/dev/null || echo "root")
             password=$(docker exec "$container_id" sh -c 'echo $MYSQL_ROOT_PASSWORD' 2>/dev/null || echo "")
+            [ -z "$password" ] || user="root" # it is root's password
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
@@ -438,11 +443,11 @@ else
                     fname=$(basename "$qfile" | sed 's/^[0-9]*_//')
                     echo "[INFO] Executing: $fname"
                     if [ -n "$password" ]; then
-                        docker exec -i "$container_id" mysql -u"$user" -p"$password" ${db_name:+-D "$db_name"} < "$qfile"
+                        docker exec -i "$container_id" mysql -u"$user" -p"$password" ${db_name:+-D "$db_name"} < "$qfile" || rc=$?
                     else
-                        docker exec -i "$container_id" mysql -u"$user" ${db_name:+-D "$db_name"} < "$qfile"
+                        docker exec -i "$container_id" mysql -u"$user" ${db_name:+-D "$db_name"} < "$qfile" || rc=$?
                     fi
-                    if [ $? -ne 0 ]; then
+                    if [ "$rc" -ne 0 ]; then
                         echo ""
                         echo "[ERROR] Migration failed: $fname" >&2
                         migrate_failed=1
@@ -457,12 +462,12 @@ else
                 echo "[SUCCESS] All migrations executed successfully"
             else
                 if [ -n "$password" ]; then
-                    docker exec -it "$container_id" mysql -u"$user" -p"$password" ${db_name:+-D "$db_name"} -e "$query"
+                    docker exec -it "$container_id" mysql -u"$user" -p"$password" ${db_name:+-D "$db_name"} -e "$query" || rc=$?
                 else
-                    docker exec -it "$container_id" mysql -u"$user" ${db_name:+-D "$db_name"} -e "$query"
+                    docker exec -it "$container_id" mysql -u"$user" ${db_name:+-D "$db_name"} -e "$query" || rc=$?
                 fi
 
-                if [ $? -eq 0 ]; then
+                if [ "$rc" -eq 0 ]; then
                     echo ""
                     echo "[SUCCESS] Query executed successfully"
                 else
@@ -473,15 +478,15 @@ else
             fi
             ;;
         mongo)
-            db_name=$(docker exec "$container_id" sh -c 'echo $MONGO_INITDB_DATABASE' 2>/dev/null || echo "test")
+            db_name=$(docker exec "$container_id" sh -c 'echo ${MONGO_INITDB_DATABASE:-test}' 2>/dev/null || echo "test")
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
                 for qfile in $(ls "$QUERY_TMP_DIR"/*.sql | sort -n); do
                     fname=$(basename "$qfile" | sed 's/^[0-9]*_//')
                     echo "[INFO] Executing: $fname"
-                    docker exec -i "$container_id" mongosh "$db_name" < "$qfile"
-                    if [ $? -ne 0 ]; then
+                    docker exec -i "$container_id" mongosh "$db_name" < "$qfile" || rc=$?
+                    if [ "$rc" -ne 0 ]; then
                         echo ""
                         echo "[ERROR] Migration failed: $fname" >&2
                         migrate_failed=1
@@ -495,9 +500,9 @@ else
                 fi
                 echo "[SUCCESS] All migrations executed successfully"
             else
-                docker exec -it "$container_id" mongosh "$db_name" --eval "$query"
+                docker exec -it "$container_id" mongosh "$db_name" --eval "$query" || rc=$?
 
-                if [ $? -eq 0 ]; then
+                if [ "$rc" -eq 0 ]; then
                     echo ""
                     echo "[SUCCESS] Query executed successfully"
                 else
@@ -508,7 +513,7 @@ else
             fi
             ;;
         redis)
-            if docker exec -it "$container_id" redis-cli "$query"; then
+            if printf '%s\n' "$query" | docker exec -i "$container_id" redis-cli; then
                 echo ""
                 echo "[SUCCESS] Command executed successfully"
             else

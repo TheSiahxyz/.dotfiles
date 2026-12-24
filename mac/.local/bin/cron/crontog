@@ -10,7 +10,7 @@ notify() {
 }
 
 # Check if there are any active cronjobs
-if crontab -l 2>/dev/null | grep -qv '^#\|^$'; then
+if crontab -l 2>/dev/null | grep -qvE '^[[:space:]]*(#|$)'; then
   # If active cronjobs are found, save them off before disabling. Never remove
   # the crontab unless the save succeeded, or the jobs are gone for good.
   mkdir -p "$(dirname "$cron_file")"
@@ -23,7 +23,11 @@ if crontab -l 2>/dev/null | grep -qv '^#\|^$'; then
   notify "⏰ Cronjobs saved and disabled."
 elif [ -f "$cron_file" ]; then
   # If no active cronjobs are found, try re-enabling from the saved file
-  crontab "$cron_file" && rm -f "$cron_file"
+  crontab "$cron_file" || {
+    notify "⛔ Could not restore cronjobs. They are still in $cron_file."
+    exit 1
+  }
+  rm -f "$cron_file"
   notify "🕓 Cronjobs re-enabled."
 else
   notify "🕰️ No saved cronjobs to re-enable."

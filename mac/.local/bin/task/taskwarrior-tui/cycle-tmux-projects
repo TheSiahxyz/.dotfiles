@@ -17,9 +17,6 @@ if [ -z "$project" ] || [ "$project" = "null" ]; then
   exit 0
 fi
 
-# Escape any special characters in the project name for use in tmux command
-escaped_project=$(printf '%s' "$project" | sed 's/[][\.*^$(){}+?|]/\\&/g')
-
 # Send keys via tmux to apply the filter in taskwarrior-tui
 tmux send-keys "/"
 tmux send-keys Escape
@@ -27,5 +24,5 @@ tmux send-keys Escape
 tmux send-keys "/"
 
 # Use exact match in the filter to avoid partial matches
-tmux send-keys "project.is:$escaped_project"
+tmux send-keys "project.is:$project"
 tmux send-keys Enter

@@ -1,9 +1,9 @@
 #!/bin/sh
 
 # Usage:
-#   ./appify-zathura.sh /path/to/executable "App Name" [bundle_id] [--set-default]
+#   appify /path/to/executable "App Name" [bundle_id] [--set-default]
 # Example:
-#   ./appify-zathura.sh /opt/homebrew/bin/zathura "Zathura" com.siah.Zathura --set-default
+#   appify /opt/homebrew/bin/zathura "Zathura" com.siah.Zathura --set-default
 
 set -eu
 
@@ -14,17 +14,27 @@ fi
 
 EXEC="$1"
 APPNAME="$2"
-APPID="${3:-}"
+shift 2
 
+APPID=""
 SET_DEFAULT="no"
-if [ "${4:-}" = "--set-default" ]; then
-  SET_DEFAULT="yes"
-fi
+for arg in "$@"; do
+  case "$arg" in
+  --set-default) SET_DEFAULT="yes" ;;
+  *) APPID="$arg" ;;
+  esac
+done
 
 if [ ! -x "$EXEC" ]; then
   echo "Error: executable not found or not executable: $EXEC" >&2
   exit 1
 fi
+
+# 래퍼는 다른 디렉터리에서 실행되므로 절대 경로로 바꾼다
+case "$EXEC" in
+/*) ;;
+*) EXEC="$(cd "$(dirname "$EXEC")" && pwd)/$(basename "$EXEC")" ;;
+esac
 
 # Bundle ID 없으면 AppName을 알파뉴메릭만 추려서 기본값 생성
 if [ -z "$APPID" ]; then
@@ -93,9 +103,10 @@ fi
 # /Applications 로 이동 (권한 필요시 sudo 사용)
 TARGET="/Applications/${APPROOT}"
 echo "Installing to /Applications..."
-if ! mv "${APPROOT}" /Applications/ 2>/dev/null; then
+# mv는 비어 있지 않은 기존 .app을 덮어쓰지 못하므로 먼저 지운다
+if ! { rm -rf "$TARGET" && mv "${APPROOT}" /Applications/; } 2>/dev/null; then
   echo "mv needs admin rights; trying sudo..."
-  rm -r /Applications/"$APPROOT"
+  sudo rm -rf "$TARGET"
   sudo mv "${APPROOT}" /Applications/
 fi
 

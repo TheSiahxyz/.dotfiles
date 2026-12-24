@@ -65,6 +65,9 @@ if [ -f "$script_path/$script_name" ]; then
   exit 1
 fi
 
+# Function names cannot contain characters such as "-" or start with a digit
+fn=$(printf '%s' "$script_name" | tr -c 'A-Za-z0-9_' '_' | sed 's/^[0-9]/_&/')
+
 # Create the new script file
 mkdir -p "$script_path"
 
@@ -83,7 +86,7 @@ usage() {
 }
 
 # Main function
-$script_name() {
+$fn() {
   case \"\$1\" in
   -h | --help)
     usage
@@ -96,7 +99,7 @@ $script_name() {
 }
 
 # Call the main function with arguments
-$script_name \"\$@\"" >"$script_path/$script_name"
+$fn \"\$@\"" >"$script_path/$script_name"
 
 # Make the script executable
 chmod +x "$script_path/$script_name"

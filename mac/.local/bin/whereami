@@ -12,7 +12,7 @@ case "${os_type},${arch}" in
   echo "mac"
   ;;
 "darwin,x86_64")
-  echo "intel mac"
+  echo "mac"
   ;;
 "msys,"* | "cygwin,"* | "windows,"*)
   echo "windows"

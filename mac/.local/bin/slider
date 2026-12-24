@@ -9,6 +9,9 @@
 # Application cache if not stated elsewhere.
 cache="${XDG_CACHE_HOME:-${HOME}/.cache}/slider"
 
+# HH:MM:SS -> seconds; date -d only exists in GNU date
+toseconds() { echo "$1" | awk -F: '{ printf "%d", $1 * 3600 + $2 * 60 + $3 }'; }
+
 while getopts "hvrpi:c:a:o:d:f:t:e:x:s:" o; do case "${o}" in
   c) bgc="$OPTARG" ;;
   t) fgc="$OPTARG" ;;
@@ -22,7 +25,7 @@ while getopts "hvrpi:c:a:o:d:f:t:e:x:s:" o; do case "${o}" in
   e) endtime="$OPTARG" ;;
   x)
     res="$OPTARG"
-    echo "$res" | grep -qv "^[0-9]\+x[0-9]\+$" &&
+    echo "$res" | grep -qvE "^[0-9]+x[0-9]+$" &&
       echo "Resolution must be dimensions separated by a 'x': 1280x720, etc." &&
       exit 1
     ;;
@@ -39,7 +42,7 @@ while getopts "hvrpi:c:a:o:d:f:t:e:x:s:" o; do case "${o}" in
   -c  color of background (use html names, black is default)
   -t  text color for text slides (white is default)
   -s  text font size for text slides (150 is default)
-  -f  text font for text slides (sans serif is default)
+  -f  text font for text slides (name or file, Helvetica is default)
   -o  output video file
   -e  if no audio given, the time in seconds that the last slide will be shown (5 is default)
   -x  resolution (1920x1080 is default)
@@ -73,12 +76,12 @@ if [ -n "${audio+x}" ]; then
     exit 1
     ;;
   esac
-  totseconds="$(date '+%s' -d $(ffmpeg -i "$audio" 2>&1 | awk '/Duration/ {print $2}' | sed s/,//))"
+  totseconds="$(toseconds "$(ffmpeg -i "$audio" 2>&1 | awk '/Duration/ {print $2}' | sed s/,//)")"
 fi
 
 prepdir="${prepdir:-$cache/$file}"
 outfile="${outfile:-$file.mp4}"
-prepfile="$prepdir/$file.prep"
+prepfile="$prepdir/${file##*/}.prep"
 
 [ -n "${verbose+x}" ] && echo "Preparing images... May take a while depending on the number of files."
 mkdir -p "$prepdir"
@@ -87,23 +90,23 @@ mkdir -p "$prepdir"
   while read -r x; do
     # Get the time from the first column.
     time="${x%%	*}"
-    seconds="$(date '+%s' -d "$time")"
+    seconds="$(toseconds "$time")"
     # Duration is not used on the first looped item.
     duration="$((seconds - prevseconds))"
 
     # Get the filename/text content from the rest.
     content="${x#*	}"
     base="$(basename "$content")"
-    base="${base%.*}.jpg"
+    base="$(printf '%s' "${base%.*}.jpg" | tr -d "'")" # quotes break the concat list
 
     if [ -f "$content" ]; then
       # If images have already been made in a previous run, do not recreate
       # them unless -r was given.
       { [ ! -f "$prepdir/$base" ] || [ -n "${redo+x}" ]; } &&
-        magick -size "${res:-1920x1080}" canvas:"${bgc:-black}" -gravity center "$content" -resize 1920x1080 -composite "$prepdir/$base"
+        magick -size "${res:-1920x1080}" canvas:"${bgc:-black}" -gravity center "$content" -resize "${res:-1920x1080}" -composite "$prepdir/$base"
     else
       { [ ! -f "$prepdir/$base" ] || [ -n "${redo+x}" ]; } &&
-        magick -size "${res:-1920x1080}" -background "${bgc:-black}" -fill "${fgc:-white}" -font "${font:-Sans}" -pointsize "${ppt:-150}" -gravity center label:"$content" "$prepdir/$base"
+        magick -size "${res:-1920x1080}" -background "${bgc:-black}" -fill "${fgc:-white}" -font "${font:-/System/Library/Fonts/Helvetica.ttc}" -pointsize "${ppt:-150}" -gravity center label:"$content" "$prepdir/$base"
     fi
 
     # If the first line, do not write yet.
@@ -112,19 +115,18 @@ duration $duration"
 
     # Keep the information required for the next file.
     prevbase="$base"
-    prevtime="$time"
-    prevseconds="$(date '+%s' -d "$prevtime")"
+    prevseconds="$seconds"
   done <"$file"
   # Do last file which must be given twice as follows
-  endtime="$((totseconds - seconds))"
+  [ -n "${audio+x}" ] && endtime="$((totseconds - seconds))"
   echo "file '$base'
 duration ${endtime:-5}
 file '$base'"
 } >"$prepfile"
 if [ -n "${audio+x}" ]; then
-  ffmpeg -hide_banner -y -f concat -safe 0 -i "$prepfile" -i "$audio" -c:a aac -vsync vfr -c:v libx264 -pix_fmt yuv420p "$outfile"
+  ffmpeg -hide_banner -y -f concat -safe 0 -i "$prepfile" -i "$audio" -c:a aac -fps_mode vfr -c:v libx264 -pix_fmt yuv420p "$outfile"
 else
-  ffmpeg -hide_banner -y -f concat -safe 0 -i "$prepfile" -vsync vfr -c:v libx264 -pix_fmt yuv420p "$outfile"
+  ffmpeg -hide_banner -y -f concat -safe 0 -i "$prepfile" -fps_mode vfr -c:v libx264 -pix_fmt yuv420p "$outfile"
 fi
 
 # Might also try:

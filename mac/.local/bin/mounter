@@ -10,7 +10,7 @@ export LANG=en_US.UTF-8
 IFS='
 '
 # Function for escaping cell-phone names.
-escape() { echo "$@" | iconv -cf UTF-8 -t ASCII//TRANSLIT | tr -d '[:punct:]' | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | sed "s/-\+/-/g;s/\(^-\|-\$\)//g"; }
+escape() { echo "$@" | iconv -cf UTF-8 -t ASCII//TRANSLIT | tr -d '[:punct:]' | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | tr -s '-' | sed 's/^-//;s/-$//'; }
 
 # Function for prompting user for a mountpoint.
 getmount() {
@@ -37,7 +37,7 @@ getmount() {
   if [ ! -d "$mp" ]; then
     echo "$mp does not exist. Create it? (y/n):"
     read -r mkdiryn
-    [ "$mkdiryn" = "y" ] || [ "$mkdiryn" = "Y" ] && (mkdir -p "$mp" 2>/dev/null || sudo -A mkdir -p "$mp")
+    [ "$mkdiryn" = "y" ] || [ "$mkdiryn" = "Y" ] && (mkdir -p "$mp" 2>/dev/null || sudo mkdir -p "$mp")
   fi
 }
 
@@ -45,7 +45,7 @@ attemptmount() {
   # Attempt to mount using diskutil (macOS)
   if command -v diskutil >/dev/null 2>&1; then
     # Try to get volume name
-    mplabel=$(diskutil info "$chosen" 2>/dev/null | grep "Volume Name" | sed 's/.*: *//' | tr ' ' '-')
+    mplabel=$(diskutil info "$chosen" 2>/dev/null | sed -n 's/^ *Volume Name: *//p' | grep -v '^Not applicable' | tr ' /' '--')
     [ -z "$mplabel" ] && mplabel="disk-$(basename "$chosen")"
     mp="$HOME/Media/$mplabel"
 
@@ -93,46 +93,32 @@ if command -v ideviceinfo >/dev/null 2>&1; then
   done)"
 fi
 
-# Check for drives using diskutil (macOS)
+# Check for drives using diskutil (macOS). Every partition or volume (and any disk
+# formatted without a partition table) is one "N: ... diskXsY" row.
 unmounteddrives=""
 if command -v diskutil >/dev/null 2>&1; then
-  # Get all external disks
-  external_disks="$(diskutil list external | grep -E '^/dev/disk[0-9]+' | awk '{print $1}')"
-  for disk in $external_disks; do
-    # Check if disk is mounted
-    if ! diskutil info "$disk" 2>/dev/null | grep -q "Mounted.*Yes"; then
-      diskname="$(diskutil info "$disk" 2>/dev/null | grep "Device / Media Name" | sed 's/.*: *//')"
-      # Only include if it's truly removable/external
-      if diskutil info "$disk" 2>/dev/null | grep -qE "Protocol.*USB\|Protocol.*FireWire\|Protocol.*Thunderbolt\|Removable Media.*Yes"; then
-        [ -n "$diskname" ] && unmounteddrives="${unmounteddrives}💾 $disk ($diskname)\n"
-      fi
-    fi
-  done
-  # Also check for removable volumes that are unmounted
-  volumes="$(diskutil list | grep -E '^   [0-9]+:' | grep -v 'disk image' | awk '{print $NF}' | grep '^disk')"
-  for vol in $volumes; do
-    vol_path="/dev/$vol"
-    if ! mount | grep -q "$vol_path"; then
-      volname="$(diskutil info "$vol_path" 2>/dev/null | grep "Volume Name" | sed 's/.*: *//' | head -1)"
-      voltype="$(diskutil info "$vol_path" 2>/dev/null | grep "File System Personality" | sed 's/.*: *//')"
-      # Skip system partitions
-      case "$volname" in
-      "Recovery" | "EFI" | "Preboot" | "VM" | "Update" | "Data" | "" | *"Recovery"* | *"EFI"* | *"Preboot"* | *"VM"* | *"Update"* | *"Data"*)
-        continue
-        ;;
-      esac
-      # Skip APFS system containers and snapshots
-      if diskutil info "$vol_path" 2>/dev/null | grep -q "APFS.*Container\|Snapshot"; then
-        continue
-      fi
-      # Only include external or removable drives
-      if diskutil info "$vol_path" 2>/dev/null | grep -qE "Protocol.*USB\|Protocol.*FireWire\|Protocol.*Thunderbolt\|Removable Media.*Yes\|External.*Yes"; then
-        [ -n "$volname" ] && [ "$voltype" != "" ] && unmounteddrives="${unmounteddrives}💾 $vol_path ($volname - $voltype)\n"
-      fi
-    fi
+  for vol in $(diskutil list | awk '/^ *[0-9]+:/ && $NF ~ /^disk[0-9]/ {print $NF}'); do
+    # One diskutil call per volume: each takes a noticeable moment
+    info="$(diskutil info "$vol" 2>/dev/null)"
+    field() { printf '%s\n' "$info" | sed -n "s/^ *$1: *//p" | head -n 1; }
+
+    [ "$(field "Mounted")" = "No" ] || continue
+    [ "$(field "Protocol")" = "Disk Image" ] && continue
+    voltype="$(field "File System Personality")"
+    [ -n "$voltype" ] || continue
+    # Only external or removable drives
+    [ "$(field "Device Location")" = "External" ] ||
+      printf '%s\n' "$info" | grep -qE '^ *Removable Media: *(Removable|Yes)' || continue
+    # Skip system partitions
+    volname="$(field "Volume Name")"
+    case "$volname" in
+    "EFI" | "Recovery" | "Recovery HD" | "Preboot" | "VM" | "Update") continue ;;
+    "" | "Not applicable"*) volname="untitled" ;;
+    esac
+    unmounteddrives="${unmounteddrives}💾 /dev/$vol ($volname - $voltype)"$'\n'
   done
 fi
-normalparts="$(printf "%b" "$unmounteddrives" | grep -v '^$')"
+normalparts="$(printf '%s' "$unmounteddrives" | grep -v '^$')"
 
 # LUKS encryption is not common on macOS, so we'll skip it
 unopenedluks=""
@@ -184,23 +170,18 @@ smbshares="$(printf "%s" "$smbshares" | grep -v '^$')"
 # Filter out already mounted shares and format for display
 smbs=""
 if [ -n "$smbshares" ]; then
-  smbs="$(printf "%s" "$smbshares" | while IFS= read -r smb; do
-    if [ -n "$smb" ] && [ "$smb" != "SMB_AVAILABLE" ]; then
-      # Check if already mounted
-      mounted=false
-      if [ -n "$mountedsmbs" ]; then
-        for mountedsmb in $mountedsmbs; do
-          mountedpath="${mountedsmb%% *}"
-          if [[ "$mountedpath" =~ $(printf "%s" "$smb" | sed 's/[[\.*^$()+?{|]/\\&/g') ]]; then
-            mounted=true
-            break
-          fi
-        done
-      fi
-      if [ "$mounted" = "false" ]; then
-        printf "📡 %s\n" "$smb"
-      fi
-    fi
+  smbs="$(printf "%s\n" "$smbshares" | while IFS= read -r smb; do
+    # mount(8) shows //user@host/share, the list has //host/share
+    mounted=false
+    for mountedsmb in $mountedsmbs; do
+      case "${mountedsmb%% on *}" in
+      "$smb" | *"@${smb#//}")
+        mounted=true
+        break
+        ;;
+      esac
+    done
+    [ "$mounted" = "true" ] || printf "📡 %s\n" "$smb"
   done)"
 fi
 
@@ -231,11 +212,17 @@ echo "Available drives to mount:"
 echo "$alldrives" | nl -nln
 echo "Enter the number of the drive you want to mount:"
 read -r drivenum
+case "$drivenum" in
+"" | *[!0-9]*)
+  echo "Invalid number." >&2
+  exit 1
+  ;;
+esac
 chosen="$(echo "$alldrives" | sed -n "${drivenum}p")"
 case "$chosen" in
 💾*)
+  chosen="${chosen#💾 }" # "💾 /dev/disk4s1 (name - type)" -> "/dev/disk4s1"
   chosen="${chosen%% *}"
-  chosen="${chosen:1}" # This is a bashism.
   attemptmount || {
     getmount
     # Use diskutil for mounting on macOS
@@ -256,10 +243,10 @@ case "$chosen" in
   if command -v simple-mtpfs >/dev/null 2>&1; then
     osascript -e 'display notification "Remember to allow file access on your phone now." with title "❗ Note"'
     getmount
-    number="${chosen%%:*}"
-    number="${chosen:1}" # This is a bashism.
+    number="${chosen%%:*}" # "📱1: name" -> "1"
+    number="${number#📱}"
     mkdir -p "$mp" 2>/dev/null
-    simple-mtpfs -o allow_other -o fsname="simple-mtpfs-$(escape "$chosen")" --device "$number" "$mp" 2>/dev/null
+    simple-mtpfs -o allow_other -o fsname="simple-mtpfs-$(escape "$chosen")" --device "$number" "$mp"
     osascript -e "display notification \"Android device mounted to $mp.\" with title \"🤖 Android Mounted\""
   else
     osascript -e 'display notification "simple-mtpfs not installed. Install with: brew install simple-mtpfs" with title "❗ MTP Not Available"'
@@ -269,7 +256,7 @@ case "$chosen" in
   if command -v ifuse >/dev/null 2>&1; then
     getmount
     mkdir -p "$mp" 2>/dev/null
-    ifuse "$mp" 2>/dev/null
+    ifuse "$mp"
     osascript -e "display notification \"$chosen mounted to $mp.\" with title \"🍎 iPhone Mounted\""
   else
     osascript -e 'display notification "ifuse not installed. Install with: brew install ifuse" with title "❗ iPhone Support Not Available"'
@@ -289,7 +276,10 @@ case "$chosen" in
     # Use macOS mount_smbfs command
     if command -v mount_smbfs >/dev/null 2>&1; then
       echo "Attempting to mount $chosen to $mp"
-      mount_smbfs -o soft "$chosen" "$mp" 2>/dev/null
+      mount_smbfs -o soft "$chosen" "$mp" || {
+        osascript -e "display notification \"$chosen\" with title \"❌ Failed to mount samba\""
+        exit 1
+      }
     else
       osascript -e 'display notification "SMB mounting not available" with title "❌ SMB Not Supported"'
       exit

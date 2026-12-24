@@ -5,7 +5,7 @@
 # dwm binds Super+d to dmenu_run; AeroSpace binds alt-d to this. dmenu has no
 # macOS port, so this opens Alfred when it is installed and Spotlight otherwise.
 
-for app in "/Applications/Alfred.app" "$HOME/Applications/Alfred.app" "/Applications/Alfred 4.app"; do
+for app in "/Applications/Alfred.app" "$HOME/Applications/Alfred.app" "/Applications/Alfred "[0-9]*.app; do
   if [ -d "$app" ]; then
     # `search` is Alfred's own AppleScript command: it shows the Alfred bar.
     name="$(basename "$app" .app)"
@@ -15,4 +15,5 @@ done
 
 # Apps.app opens Spotlight's application search. Sending Cmd+Space through
 # System Events instead needs a keystroke permission and fails without it.
-exec open -a /System/Applications/Apps.app
+# It is new in macOS 26; older releases have Launchpad instead.
+open -a /System/Applications/Apps.app 2>/dev/null || exec open -a Launchpad

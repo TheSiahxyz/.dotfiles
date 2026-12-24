@@ -2,6 +2,7 @@
 
 # entr command to run `queueandnotify` when newsboat queue is changed
 
-[ "$(pgrep -x "$(basename "$0")" | wc -l)" -gt 2 ] && exit
+# macOS lists scripts under the name of their shell, so look for the entr process
+pgrep -f "entr -p queueandnotify" >/dev/null && exit
 
 echo "${XDG_DATA_HOME:-${HOME}/.local/share}"/newsboat/queue | entr -p queueandnotify 2>/dev/null

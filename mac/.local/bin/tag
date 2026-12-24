@@ -29,21 +29,24 @@ shift $((OPTIND - 1))
 
 file="$1"
 
-temp="$(mktemp -p "$(dirname "$file")")"
-trap 'rm -f $temp' HUP INT QUIT TERM PWR EXIT
-
 [ ! -f "$file" ] && echo 'Provide file to tag.' && err
+
+temp="$(mktemp "$(dirname "$file")/.tag.XXXXXX")" || exit 1
+trap 'rm -f "$temp"' HUP INT QUIT TERM EXIT
 
 [ -z "$title" ] && echo 'Enter a title.' && read -r title
 [ -z "$artist" ] && echo 'Enter an artist.' && read -r artist
 [ -z "$album" ] && echo 'Enter an album.' && read -r album
 [ -z "$track" ] && echo 'Enter a track number.' && read -r track
 
-cp -f "$file" "$temp" && ffmpeg -i "$temp" -map 0 -y -codec copy \
+cp -f "$file" "$temp" && { ffmpeg -i "$temp" -map 0 -y -codec copy \
   -metadata title="$title" \
   -metadata album="$album" \
   -metadata artist="$artist" \
   -metadata track="${track}${total:+/"$total"}" \
   ${date:+-metadata date="$date"} \
   ${genre:+-metadata genre="$genre"} \
-  ${comment:+-metadata comment="$comment"} "$file"
+  ${comment:+-metadata comment="$comment"} "$file" || {
+  cp -f "$temp" "$file" # ffmpeg has already truncated it
+  exit 1
+}; }

@@ -11,6 +11,7 @@ case "${*}" in
   target="$(getcomproot "$1" || echo "$1")"
   target="${target##*/}"
   target="$(find . -name "${target%.*}".pdf | head -n 1)"
+  [ -n "$target" ] || { echo "No compiled PDF found for $1" >&2; exit 1; }
   open "$target" >/dev/null 2>&1
   ;;
 *.html) open "$basename".html >/dev/null 2>&1 ;;

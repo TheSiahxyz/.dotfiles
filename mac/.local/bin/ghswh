@@ -17,7 +17,7 @@ fi
 
 # Get authentication status and parse accounts with active status
 # Parse the full status output to get hostname, username, login status, and active status
-status_output=$(gh auth status 2>&1)
+status_output=$(gh auth status 2>&1) || true # fails if any one account is broken
 
 # Use awk to parse multi-line account information and get both active and inactive accounts
 parsed_data=$(printf "%s\n" "$status_output" | awk '
@@ -63,7 +63,7 @@ parsed_data=$(printf "%s\n" "$status_output" | awk '
 
 # Extract active account and other accounts
 current_account=$(printf "%s\n" "$parsed_data" | grep "^ACTIVE:" | cut -d: -f2)
-display_accounts=$(printf "%s\n" "$parsed_data" | grep -v "^ACTIVE:")
+display_accounts=$(printf "%s\n" "$parsed_data" | grep -v "^ACTIVE:") || true
 
 if [ -z "$display_accounts" ]; then
   printf "No other accounts found. You are already on the only account.\n" >&2
@@ -71,7 +71,7 @@ if [ -z "$display_accounts" ]; then
 fi
 
 # Use fzf to select account with current account in header
-selected=$(printf "%s\n" "$display_accounts" | fzf --prompt="Switch to: " --header="*$current_account" --height=40% --border --reverse)
+selected=$(printf "%s\n" "$display_accounts" | fzf --prompt="Switch to: " --header="*$current_account" --height=40% --border --reverse) || true
 
 if [ -z "$selected" ]; then
   printf "No account selected\n" >&2

@@ -9,12 +9,20 @@ dldir="${XDG_DOWNLOAD_DIR:-${HOME}/Downloads}"
 
 mkdir -p "$dldir"
 
+# Emptying the queue below triggers entr again; stop there
+grep -q '[^[:space:]]' "$queuefile" 2>/dev/null || exit 0
+
+# Take the entries out first, so ones queued during the download are not lost
+queue="$(cat "$queuefile")"
+: >"$queuefile"
+
+# Failed downloads are listed in queue.failed
 while read -r line; do
   [ -z "$line" ] && continue
   url="${line%%[	 ]*}"
-  (cd "$dldir" && curl -sLO "$url") >/dev/null 2>&1 &
-done <"$queuefile"
+  (cd "$dldir" && curl -fsLO "$url" >/dev/null 2>&1 || echo "$url" >>"$queuefile.failed") &
+done <<EOF
+$queue
+EOF
 
 wait
-
-echo >"$queuefile"

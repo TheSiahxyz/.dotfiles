@@ -11,6 +11,17 @@
 [ -d /usr/local/bin ] && PATH="/usr/local/bin:/usr/local/sbin:$PATH"
 export PATH
 
+# Homebrew installs task-spooler as `ts`, Linux distributions as `tsp`. Queued jobs
+# call it too, so provide the name through PATH instead of a shell function.
+if ! command -v tsp >/dev/null 2>&1; then
+  for _ts in /opt/homebrew/opt/task-spooler/bin/ts /usr/local/opt/task-spooler/bin/ts; do
+    [ -x "$_ts" ] || continue
+    _shim="${XDG_CACHE_HOME:-$HOME/.cache}/qndl/bin"
+    mkdir -p "$_shim" && ln -sf "$_ts" "$_shim/tsp" && PATH="$_shim:$PATH"
+    break
+  done
+fi
+
 notify() {
   osascript -e "display notification $(osa_str "$2") with title $(osa_str "$1")" >/dev/null 2>&1
 }
@@ -257,7 +268,7 @@ enqueue() {
     if [ -n "$_log" ] && [ -f "$_log" ]; then
       _final=$(grep -oE "\[Merger\] Merging formats into \"[^\"]+\"" "$_log" | tail -n 1 | sed "s/^\[Merger\] Merging formats into \"//; s/\"$//")
       [ -z "$_final" ] && _final=$(grep "^\[download\] Destination: " "$_log" | tail -n 1 | sed "s/^\[download\] Destination: //")
-      _skipped=$(grep -c "fragment not found; Skipping fragment" "$_log" 2>/dev/null || printf 0)
+      _skipped=$(grep -c "fragment not found; Skipping fragment" "$_log" 2>/dev/null)
     fi
     if [ -n "$_final" ] && [ -f "$_final" ]; then
       find "$(dirname "$_final")" -maxdepth 1 -name "$(basename "$_final").part-Frag*.part" -delete 2>/dev/null

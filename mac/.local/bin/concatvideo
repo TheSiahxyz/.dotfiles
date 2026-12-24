@@ -25,10 +25,14 @@ fi
 # Extract the pattern and extension from the input filename
 input_file="$1"
 pattern="${input_file%.*}"    # This removes the extension
+pattern="$(printf '%s' "$pattern" | sed 's/[0-9]*$//')" # video_cut1 -> video_cut
 extension="${input_file##*.}" # This extracts the extension
 
-# Find all video files matching the generated pattern and extension
-video_files=$(ls "${pattern}"*."${extension}" 2>/dev/null)
+output_file="${pattern}_combine.${extension}"
+
+# Find all matching video files in natural order (cut2 before cut10), leaving
+# out the result of a previous run
+video_files=$(ls "${pattern}"*."${extension}" 2>/dev/null | grep -vxF -- "$output_file" | sort -V)
 
 # Check if any files are found
 if [ -z "$video_files" ]; then
@@ -38,19 +42,19 @@ fi
 
 # Create a temporary file list for ffmpeg
 file_list=$(mktemp)
+trap 'rm -f "$file_list"' EXIT
 
 # Populate the file list with the found video files, properly quoting each full path
-for video in "${pattern}"*."${extension}"; do
-  full_path=$(realpath "$video")
-  echo "file '$full_path'" >>"$file_list"
-done
+# (the concat demuxer wants a single quote written as '\'')
+printf '%s\n' "$video_files" | while IFS= read -r video; do
+  printf "file '%s'\n" "$(realpath "$video" | sed "s/'/'\\\\''/g")"
+done >"$file_list"
 
 # Combine the videos into a single file using ffmpeg
-output_file="${pattern}_combine.${extension}"
-ffmpeg -f concat -safe 0 -i "$file_list" -c copy "$output_file" 2>/dev/null
-
-# Clean up the temporary file
 cat "$file_list"
-rm -f "$file_list"
+ffmpeg -hide_banner -loglevel warning -f concat -safe 0 -i "$file_list" -c copy "$output_file" || {
+  echo "Failed to combine the videos." >&2
+  exit 1
+}
 
 echo "All videos combined into '$output_file'."

@@ -16,6 +16,19 @@ fi
 tmpdir="${TMPDIR:-/tmp}"
 basename_of() { printf '%s' "$1" | sed "s/.*\///;s/%20/ /g"; }
 
+# Already on disk: nothing to download
+if [ -f "$url" ]; then
+  case "$url" in
+  *png | *jpg | *jpe | *jpeg | *gif | *webp | *pdf | *cbz | *cbr)
+    exec open "$url"
+    ;;
+  *mp3 | *flac | *opus)
+    nohup mpv --quiet "$url" >/dev/null 2>&1 &
+    exit
+    ;;
+  esac
+fi
+
 case "$url" in
 *mkv | *webm | *mp4 | *youtube.com/watch* | *youtube.com/playlist* | *youtube.com/shorts* | *youtu.be* | *hooktube.com* | *bitchute.com* | *videos.thesiah.xyz* | *odysee.com*)
   nohup mpv --quiet "$url" >/dev/null 2>&1 &

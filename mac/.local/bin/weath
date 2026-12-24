@@ -82,7 +82,7 @@ else
   # Trap rather than a trailing rm, so a signal during paging still cleans up.
   trap 'rm -f "$tmp"' EXIT HUP INT TERM
 
-  fetch "$1" "$tmp" ||
+  fetch "$(printf '%s' "$1" | tr ' ' '+')" "$tmp" ||
     fail '❗Failed to get weather forecast!' 'Check your internet connection and the supplied location.'
 
   if [ -n "$copy" ]; then

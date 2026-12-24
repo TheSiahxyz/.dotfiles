@@ -6,7 +6,7 @@ LOG_DIR="/var/log/nginx"
 TARGET="all"          # "all" means no target filter (show all lines)
 COUNTRY="all"         # all|kr|us
 SCOPE="all"           # all|access|recordings|hidden|diary|peertube
-EXCL_FIREFOX=0        # 1 = exclude Firefox lines by default
+EXCL_FIREFOX=0        # 1 = exclude Firefox lines (-n)
 EXCLUDES="59.19.56.8" # default exclude pattern
 ADD_EXCLUDES=""
 LINE_LIMIT=500 # default number of lines when TARGET=all
@@ -39,15 +39,15 @@ Options:
                 recordings : recordings.* logs only
                 videos     : videos.* logs only
 
-  -n           Disable Firefox exclusion (by default, Firefox lines are excluded)
+  -n           Exclude Firefox lines (by default, they are shown)
 
   -u           Keep forged iOS Safari UAs (by default, lines whose iOS version
                and Safari Version/ don't match are dropped)
 
   -x PATTERN   Add extra exclude pattern (can be repeated)
-                e.g. -x bot -x '192\.0\.2\.1'
+                e.g. -x bot -x 192.0.2.1
 
-  -l N         Limit number of lines (default: 10)
+  -l N         Limit number of lines (default: 500)
                 Only applies when TARGET=all
                 e.g. -l 50 → show last 50 lines per file
 
@@ -59,12 +59,12 @@ Options:
   -h           Show this help
 
 Examples:
-  ylog                  # All logs, last 10 lines each
-  ylog -s diary         # Diary logs only, last 10 lines each
-  ylog -s media         # Media logs only, last 10 lines each
-  ylog -s peertube      # Peertube logs only, last 10 lines each
-  ylog -s recordings    # Recordings logs only, last 10 lines each
-  ylog -s videos        # Videos logs only, last 10 lines each
+  ylog                  # All logs, last 500 lines each
+  ylog -s diary         # Diary logs only, last 500 lines each
+  ylog -s media         # Media logs only, last 500 lines each
+  ylog -s peertube      # Peertube logs only, last 500 lines each
+  ylog -s recordings    # Recordings logs only, last 500 lines each
+  ylog -s videos        # Videos logs only, last 500 lines each
   ylog -c kr -t 1.2.3.4 # Search specific IP in Korean logs
   ylog -c kr -s diary   # Korean diary logs only
   ylog -t all -l 50     # All logs, last 50 lines each
@@ -266,7 +266,7 @@ for f in $(cat "$FILES_TMP"); do
   fi
   [ "$EXCL_FIREFOX" -eq 1 ] && cmd="$cmd | grep -vi firefox"
 
-  if [ "$TARGET" = "all" ]; then
+  if [ "$TARGET" = "all" ] && [ -z "$DATE_FILTER" ]; then
     sh -c "$cmd | tail -n $LINE_LIMIT" >> "$RESULTS_TMP" 2>/dev/null && found=1
   else
     sh -c "$cmd" >> "$RESULTS_TMP" 2>/dev/null && found=1
@@ -452,10 +452,11 @@ if [ "$TARGET" != "all" ] && [ "$found" -eq 0 ]; then
 fi
 '
 
-# remote execution
+# remote execution (ssh joins the arguments, so quote them for the remote shell)
+shquote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 ssh "$HOST" \
-  EXCLUDES="$(printf '%s' "$EXCLUDES")" \
-  ADD_EXCLUDES="$(printf '%s' "$ADD_EXCLUDES")" \
+  EXCLUDES="$(shquote "$EXCLUDES")" \
+  ADD_EXCLUDES="$(shquote "$ADD_EXCLUDES")" \
   /bin/sh <<REMOTE_EOF
 $remote_sh
 REMOTE_EOF

@@ -39,9 +39,12 @@ printf "# vim: filetype=sh\\n" >"$shell_env_shortcuts"
 printf "\" vim: filetype=vim\\n" >"$vifm_shortcuts"
 [ -f "$HOME/.config/yazi/keymap-default.toml" ] && cp "$HOME/.config/yazi/keymap-default.toml" "$yazi_shortcuts"
 
+# Leftovers of an interrupted run would be merged a second time
+[ "$yazi_shortcuts_tmp" = "/dev/null" ] || rm -f "$yazi_shortcuts_tmp"
+
 # Format the `directories` file in the correct syntax and sent it to all three configs.
 eval "echo \"$(cat "$bmdirs")\"" |
-  awk "!/^\s*#/ && !/^\s*\$/ {gsub(\"\\\s*#.*$\",\"\");
+  awk -v home="$HOME" "!/^[ \t]*#/ && !/^[ \t]*\$/ {gsub(/[ \t]*#.*\$/,\"\");
     p=\$0; sub(/^[ \t]*[^ \t]+[ \t]+/,\"\",p); sub(/[ \t]+\$/,\"\",p);
     dq=sprintf(\"%c\",34); bs=sprintf(\"%c\",92); qp=dq p dq; eqp=bs dq p bs dq;
     vp=\"\"; rest=p; while((i=index(rest,\" \"))>0){ vp=vp substr(rest,1,i-1) bs \" \"; rest=substr(rest,i+1) } vp=vp rest;
@@ -56,17 +59,17 @@ eval "echo \"$(cat "$bmdirs")\"" |
     printf(\"map %s cd \42%s\42 \n\",\$1,p)           >> \"$lf_shortcuts\" ;
     printf(\"cmap ;%s %s\n\",\$1,vp)      >> \"$vim_shortcuts\" ;
     printf(\"nmap <localleader><localleader>%s :Explore %s<cr>\n\",\$1,vp)      >> \"$vim_shortcuts\" ;
-    desc_path = p; gsub(\"^/home/$USER/\",\"~/\",desc_path);
+    desc_path = p; if (index(p, home \"/\") == 1) desc_path = \"~\" substr(p, length(home) + 1);
     printf(\"vim.keymap.set('c', ';%s', '%s<cr>', { noremap = true, silent = true, desc = '%s' })\n\", \$1, lvp, desc_path) >> \"$nvim_shortcuts\" ;
     printf(\"vim.keymap.set('n', '<localleader><leader>%s', '<cmd>Explore %s<cr>', { noremap = true, silent = true, desc = '%s' })\n\", \$1, lvp, desc_path) >> \"$nvim_shortcuts\" ;
     printf(\"vim.keymap.set('n', '<localleader><localleader>%s', function() require('mini.files').open('%s') end, { noremap = true, silent = true, desc = '%s' })\n\", \$1, p, desc_path) >> \"$nvim_shortcuts\" ;
-    desc_path = p; gsub(\"^/home/$USER/\",\"~/\",desc_path);
+    desc_path = p; if (index(p, home \"/\") == 1) desc_path = \"~\" substr(p, length(home) + 1);
     key_array = \"\"; for(i=1; i<=length(\$1); i++) { if(i==1) key_array = \"\\\"\" substr(\$1,i,1) \"\\\"\"; else key_array = key_array \", \\\"\" substr(\$1,i,1) \"\\\"\" }
     printf(\"\\t{ on = [ %s ], run = \\\"cd %s\\\", desc = \\\"Go to %s\\\" },\\n\",key_array,p,desc_path) >> \"$yazi_shortcuts_tmp\"}"
 
 # Format the `files` file in the correct syntax and sent it to both configs.
 eval "echo \"$(cat "$bmfiles")\"" |
-  awk "!/^\s*#/ && !/^\s*\$/ {gsub(\"\\\s*#.*$\",\"\");
+  awk -v home="$HOME" "!/^[ \t]*#/ && !/^[ \t]*\$/ {gsub(/[ \t]*#.*\$/,\"\");
     p=\$0; sub(/^[ \t]*[^ \t]+[ \t]+/,\"\",p); sub(/[ \t]+\$/,\"\",p);
     dq=sprintf(\"%c\",34); bs=sprintf(\"%c\",92); qp=dq p dq; eqp=bs dq p bs dq;
     vp=\"\"; rest=p; while((i=index(rest,\" \"))>0){ vp=vp substr(rest,1,i-1) bs \" \"; rest=substr(rest,i+1) } vp=vp rest;
@@ -84,15 +87,15 @@ eval "echo \"$(cat "$bmfiles")\"" |
     printf(\"map v%s \$\$EDITOR2 \42%s\42 \n\",\$1,p)   >> \"$lf_shortcuts\" ;
     printf(\"cmap ;%s %s\n\",\$1,vp)        >> \"$vim_shortcuts\" ;
     printf(\"nmap <localleader><localleader>%s :e %s<cr>\n\",\$1,vp)        >> \"$vim_shortcuts\" ;
-    desc_path = p; gsub(\"^/home/$USER/\",\"~/\",desc_path);
+    desc_path = p; if (index(p, home \"/\") == 1) desc_path = \"~\" substr(p, length(home) + 1);
     printf(\"vim.keymap.set('c', ';%s', '%s<cr>', { noremap = true, silent = true, desc = '%s' })\n\", \$1, lvp, desc_path) >> \"$nvim_shortcuts\" ;
     printf(\"vim.keymap.set('n', '<localleader><localleader>%s', '<cmd>e %s<cr>', { noremap = true, silent = true, desc = '%s' })\n\", \$1, lvp, desc_path) >> \"$nvim_shortcuts\" ;
-    desc_path = p; gsub(\"^/home/$USER/\",\"~/\",desc_path);
+    desc_path = p; if (index(p, home \"/\") == 1) desc_path = \"~\" substr(p, length(home) + 1);
     key_array = \"\"; for(i=1; i<=length(\$1); i++) { if(i==1) key_array = \"\\\"\" substr(\$1,i,1) \"\\\"\"; else key_array = key_array \", \\\"\" substr(\$1,i,1) \"\\\"\" }
     printf(\"\\t{ on = [ %s ], run = [ 'reveal %s', 'open' ], desc = \\\"Open %s\\\" },\\n\", key_array, p, desc_path) >> \"$yazi_shortcuts_tmp\" }"
 
 # Merge bookmarks into keymap-default.toml
-if [ -f "$yazi_shortcuts_tmp" ]; then
+if [ -f "$yazi_shortcuts_tmp" ] && [ -f "$yazi_shortcuts" ]; then
   # Find the line with the closing bracket in the [mgr] section
   line_num=$(grep -n "^]" "$yazi_shortcuts" | head -1 | cut -d: -f1)
 

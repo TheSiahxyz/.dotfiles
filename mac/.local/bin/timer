@@ -5,10 +5,13 @@ if [ -z "$1" ]; then
   exit 1
 fi
 
-mins=$1
-message=$2
+case $1 in *[!0-9]*) echo "minutes must be a whole number" >&2; exit 1 ;; esac
 
-nohup timer_ "$mins" "$message" >/dev/null 2>&1 &
+mins=$1
+message=${2:-Time out!}
+
+nohup sh -c 'sleep "$(($1 * 60))"
+osascript -e "on run argv" -e "display notification (item 2 of argv) with title (item 1 of argv) sound name \"Glass\"" -e "end run" "$2" "Your timer of $1 min is over"' sh "$mins" "$message" >/dev/null 2>&1 &
 
 echo "timer started for $mins min"
 logger -t timer "timer started for $mins min, message: '$message'"

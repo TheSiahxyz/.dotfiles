@@ -3,18 +3,18 @@
 sessionizer() {
   path="$(
     sesh list -d --icons | fzf-tmux \
-      -p 80%,70% --no-sort --cycle --ignore-case --ansi --border=sharp --multi --reverse \
+      -p 80%,70% --no-sort --cycle --ignore-case --ansi --border=sharp --reverse \
       --border-label "╢ TheSiahxyz ╟" \
-      --header "^a all ^e sesh ^f zoxide ^g git ^t tmux ^u staged files ^x tmux kill M-cr open in editor ^/ help" \
+      --header "^a all ^e sesh ^f zoxide ^g git ^t tmux ^x tmux kill M-cr open in editor ^/ help" \
       --prompt "💡  " \
       --bind "ctrl-a:change-prompt(💡  )+reload(sesh list -d -H --icons)" \
       --bind "ctrl-e:change-prompt(📑  )+reload(sesh list -d -c -H --icons)" \
       --bind "ctrl-f:change-prompt(🔎  )+reload(sesh list -d -z -H --icons)" \
-      --bind "ctrl-g:change-prompt(  )+reload(fd -H -d 1 -d -t d -E .Trash -E .git -E .cache . $HOME/Private/repos $HOME/Public/repos | sed 's|$HOME|~|g')" \
+      --bind "ctrl-g:change-prompt(  )+reload(fd -H -d 1 -t d -E .Trash -E .git -E .cache . $HOME/Private/repos $HOME/Public/repos | sed 's|$HOME|~|g')" \
       --bind "ctrl-t:change-prompt(🪟  )+reload(sesh list -d -t --icons)" \
       --bind "ctrl-v:execute($EDITOR ${0})+abort" \
       --bind 'ctrl-x:execute(sesh kill "$(echo {} | cut -d" " -f2-)")+reload(sesh list -d --icons)' \
-      --bind "alt-enter:execute($EDITOR {})+abort" \
+      --bind "alt-enter:execute(p=\$(echo {} | sed 's|^[^/~]* ||; s|^~|$HOME|'); $EDITOR \"\$p\")+abort" \
       --bind 'ctrl-/:change-prompt(❓  )+reload(echo "^a all
 ^e sesh config
 ^f zoxide

@@ -20,8 +20,11 @@ command -v brew >/dev/null 2>&1 || {
 # concurrent runs fight over the same repository. macOS has no flock(1), so use
 # an atomic mkdir instead.
 LOCKDIR="${TMPDIR:-/tmp}/checkup.lock"
+# A lock left behind by a killed run would block every later one
+find "$LOCKDIR" -prune -mmin +60 -exec rmdir {} \; 2>/dev/null
 mkdir "$LOCKDIR" 2>/dev/null || exit 0
-trap 'rmdir "$LOCKDIR" 2>/dev/null' HUP INT QUIT TERM EXIT
+trap 'rmdir "$LOCKDIR" 2>/dev/null' EXIT
+trap 'exit 1' HUP INT QUIT TERM
 
 notify "Checking for package updates..."
 

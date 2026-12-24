@@ -1,81 +1,73 @@
 #!/bin/sh
 
+# Remove background noise from a video or audio file. A short part with only
+# noise in it is used as the sample. The video stream is copied untouched.
+
 usage() {
-  printf "Usage : noisereduce <input video file> <output video file>\n"
+  echo "Usage: ${0##*/} <input file> <output file>"
   exit 1
 }
 
-# Tests for requirements
-ifinstalled ffmpeg || {
-  echo >&2 "We require 'ffmpeg' but it's not installed."
-  exit 1
-}
-ifinstalled sox || {
-  echo >&2 "We require 'ffmpeg' but it's not installed."
-  exit 1
-}
+[ "$#" -eq 2 ] || usage
+ifinstalled ffmpeg || exit 1
 
-if [ "$#" -ne 2 ]; then
-  usage
-fi
+in="$1"
+out="$2"
+[ -f "$in" ] || { echo "File not found: $in" >&2; exit 1; }
+[ ! "$in" -ef "$out" ] || { echo "Input and output must be different files." >&2; exit 1; }
+# A leading ./ keeps ffmpeg from reading names like -x.mp4 or a:b.mp4 as options
+case "$in" in /*) ;; *) in="./$in" ;; esac
+case "$out" in /*) ;; *) out="./$out" ;; esac
 
-if [ ! -e "$1" ]; then
-  printf "File not found: %s\n" "$1"
-  exit
-fi
-
-if [ -e "$2" ]; then
-  printf "File %s already exists, overwrite? [y/N]\n: " "$2"
+if [ -e "$out" ]; then
+  printf 'File %s already exists, overwrite? [y/N]: ' "$out"
   read -r yn
-  case $yn in
-  [Yy]*) ;;
-  *) exit ;;
-  esac
+  case "$yn" in [Yy]*) ;; *) exit ;; esac
 fi
 
-inBasename=$(basename "$1")
-inExt="${inBasename##*.}"
+printf 'Sample noise start time [00:00:00]: '
+read -r start
+printf 'Sample noise end time [00:00:00.900]: '
+read -r end
+printf 'Noise reduction in dB, 1-97 [12]: '
+read -r amount
 
-isVideoStr=$(ffprobe -v warning -show_streams "$1" | grep codec_type=video)
-if [ -n "$isVideoStr" ]; then
-  isVideo=1
-  printf "Detected %s as a video file\n" "$inBasename"
-else
-  isVideo=0
-  printf "Detected %s as an audio file\n" "$inBasename"
-fi
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
 
-printf "Sample noise start time [00:00:00]: "
-read -r sampleStart
-if [ -z "$sampleStart" ]; then sampleStart="00:00:00"; fi
-printf "Sample noise end time [00:00:00.900]: "
-read -r sampleEnd
-if [ -z "$sampleEnd" ]; then sampleEnd="00:00:00.900"; fi
-printf "Noise reduction amount [0.21]: "
-read -r sensitivity
-if [ -z "$sensitivity" ]; then sensitivity="0.21"; fi
+ffmpeg -v error -nostdin -i "$in" -map 0:a:0 -ss "${start:-0}" -to "${end:-0.9}" "$tmp/noise.wav" || exit 1
+# Length of the sample and how loud its noise is
+len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/noise.wav")
+level=$(ffmpeg -hide_banner -nostdin -i "$tmp/noise.wav" -af volumedetect -f null - 2>&1 | sed -n 's/.*mean_volume: \([-0-9.]*\) dB.*/\1/p')
+awk -v len="$len" 'BEGIN { exit !(len + 0 >= 0.3) }' && [ -n "$level" ] ||
+  { echo "The noise sample is shorter than 0.3 seconds: check the start and end time." >&2; exit 1; }
 
-tmpVidFile="/tmp/noiseclean_tmpvid.$inExt"
-tmpAudFile="/tmp/noiseclean_tmpaud.wav"
-noiseAudFile="/tmp/noiseclean_noiseaud.wav"
-noiseProfFile="/tmp/noiseclean_noise.prof"
-tmpAudCleanFile="/tmp/noiseclean_tmpaud-clean.wav"
+# The filter only works well if its noise floor lies just above the real noise
+filter=$(awk -v len="$len" -v level="$level" -v amount="${amount:-12}" 'BEGIN {
+  floor = level + 7
+  if (floor > -20) floor = -20
+  if (floor < -80) floor = -80
+  printf "asendcmd=c=\047%.3f afftdn sn start; %.3f afftdn sn stop\047,afftdn=nr=%s:nf=%.1f", len * 0.1, len * 0.8, amount, floor
+}')
 
-printf "Cleaning noise on %s...\n" "$1"
+# Audio formats get no video stream
+case "$out" in
+*.mp3 | *.wav | *.flac | *.m4a | *.aac | *.ogg | *.opus) video="-vn" ;;
+*) video="-map 1:V? -c:v copy" ;;
+esac
+# Vorbis, the default for these two, refuses a fixed 256k for mono sound
+case "$out" in
+*.mkv) audio="-c:a aac -b:a 256k" ;;
+*.ogg) audio="-q:a 8" ;;
+*) audio="-b:a 256k" ;;
+esac
 
-if [ $isVideo -eq "1" ]; then
-  ffmpeg -v warning -y -i "$1" -qscale:v 0 -vcodec copy -an "$tmpVidFile"
-  ffmpeg -v warning -y -i "$1" -qscale:a 0 "$tmpAudFile"
-else
-  cp "$1" "$tmpAudFile"
-fi
-ffmpeg -v warning -y -i "$1" -vn -ss "$sampleStart" -t "$sampleEnd" "$noiseAudFile"
-sox "$noiseAudFile" -n noiseprof "$noiseProfFile"
-sox "$tmpAudFile" "$tmpAudCleanFile" noisered "$noiseProfFile" "$sensitivity"
-if [ $isVideo -eq "1" ]; then
-  ffmpeg -v warning -y -i "$tmpAudCleanFile" -i "$tmpVidFile" -vcodec copy -qscale:v 0 -qscale:a 0 "$2"
-else
-  cp "$tmpAudCleanFile" "$2"
-fi
-
-printf "Done"
+echo "Cleaning noise on $1..."
+set -f # $video and $audio are split on purpose, but "?" is not a file pattern
+# Put the sample in front, let the filter learn from it, then cut it off again
+# shellcheck disable=SC2086
+ffmpeg -v error -stats -nostdin -i "$tmp/noise.wav" -i "$in" -filter_complex "
+  [0:a][1:a:0]concat=n=2:v=0:a=1,$filter,atrim=start=$len,asetpts=PTS-STARTPTS[a]" \
+  $video -map '[a]' $audio -y "$out" || { echo "Failed." >&2; exit 1; }
+echo "Done: $2"

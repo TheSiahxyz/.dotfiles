@@ -69,7 +69,10 @@ web)
   esac
 
   # Encode the search query
-  search_query_encoded=$(echo "$search_query" | sed 's/ /+/g')
+  # Percent-encode every byte that is not URL-safe: open(1) rejects raw Hangul,
+  # and a bare & or # would cut the query short.
+  search_query_encoded=$(printf '%s' "$search_query" |
+    perl -pe 's/([^A-Za-z0-9_.~ -])/sprintf("%%%02X", ord($1))/ge; s/ /+/g')
 
   # Open the search URL in the default browser
   $open_cmd "${base_url}${search_query_encoded}"
