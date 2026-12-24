@@ -220,6 +220,30 @@ function em:get_bindings()
 			end,
 		},
 		{
+			"ctrl+k",
+			function()
+				self:change_selected_index(-1)
+			end,
+		},
+		{
+			"ctrl+p",
+			function()
+				self:change_selected_index(-1)
+			end,
+		},
+		{
+			"ctrl+j",
+			function()
+				self:change_selected_index(1)
+			end,
+		},
+		{
+			"ctrl+n",
+			function()
+				self:change_selected_index(1)
+			end,
+		},
+		{
 			"down",
 			function()
 				self:change_selected_index(1)
@@ -610,6 +634,17 @@ local function select(conf)
 	end
 end
 
+-- mediainfo only sees tracks inside the media file, so external
+-- (sidecar) tracks would be missing and sid/aid indexes would be off.
+local function has_external_track(type)
+	for _, track in ipairs(mp.get_property_native("track-list")) do
+		if track.type == type and track.external then
+			return true
+		end
+	end
+	return false
+end
+
 local function select_track(property, type, error)
 	local tracks = {}
 	local items = {}
@@ -981,7 +1016,7 @@ mp.register_script_message("show-command-palette", function(name)
 			end,
 		})
 	elseif name == "Audio Tracks" then
-		if o.use_mediainfo then
+		if o.use_mediainfo and not has_external_track("audio") then
 			local mi = get_media_info()
 			if mi == nil then
 				return
@@ -1005,7 +1040,7 @@ mp.register_script_message("show-command-palette", function(name)
 			select_track("aid", "audio", "No available audio tracks")
 		end
 	elseif name == "Subtitle Tracks" then
-		if o.use_mediainfo then
+		if o.use_mediainfo and not has_external_track("sub") then
 			local mi = get_media_info()
 			if mi == nil then
 				return

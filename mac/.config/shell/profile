@@ -4,6 +4,10 @@
 export LANG=ko_KR.UTF-8
 export LC_CTYPE=ko_KR.UTF-8
 
+# The checks below (lf, asdf, npm, batman, ...) need Homebrew on PATH already;
+# a login shell does not have it. The full PATH is built at the end of this file.
+[ -d /opt/homebrew/bin ] && export PATH="/opt/homebrew/bin:$PATH"
+
 ###################################################
 ### --- DEFAULT PROGRAMS --- ###
 ###################################################
@@ -147,6 +151,10 @@ export LYNX_CFG_PATH="$XDG_CONFIG_HOME/lynx"
 ### --- MBSYNC --- ###
 export MBSYNCRC="$XDG_CONFIG_HOME/mbsync/config"
 
+### --- MPD --- ###
+# mpd.conf points here; mpd does not create missing directories itself.
+[ -d "$XDG_CACHE_HOME/mpd" ] && [ -d "$XDG_DATA_HOME/history" ] || mkdir -p "$XDG_CACHE_HOME/mpd" "$XDG_DATA_HOME/history"
+
 ### --- MYSQL --- ###
 export MYSQL_HISTFILE="$XDG_DATA_HOME/history/mysql_history"
 
@@ -157,7 +165,7 @@ export NODE_REPL_HISTORY="$XDG_DATA_HOME/history/node_repl_history"
 export NOTMUCH_CONFIG="$XDG_CONFIG_HOME/notmuch/default/config"
 
 ### --- NPM --- ###
-export NPM_CONFIG_USERCONFIG="~/.config/npm/.npmrc"
+export NPM_CONFIG_USERCONFIG="$XDG_CONFIG_HOME/npm/.npmrc"
 # Only the global bin -- npm links package executables there itself. A recursive
 # find also drags in nested node_modules/*/bin, which shadowed /usr/bin: the
 # @openai/codex package ships a DotSlash stub named 'rg' that broke ripgrep.
@@ -197,6 +205,7 @@ export PYTHONPYCACHEPREFIX="$XDG_CACHE_HOME/python"
 export PYTHONSTARTUP="$XDG_CONFIG_HOME/python/pythonrc"
 export PIPX_BIN_DIR="$XDG_SCRIPTS_HOME"
 export PIPX_MAN_DIR="$XDG_DATA_HOME/man"
+export RUFF_CACHE_DIR="$XDG_CACHE_HOME/ruff"
 
 ### --- RUST --- ###
 export RUSTUP_HOME="$XDG_DATA_HOME/rustup"
@@ -252,16 +261,35 @@ export MACHINE_STORAGE_PATH="$XDG_DATA_HOME/docker-machine"
 ###################################################
 ### --- ENV PATH --- ###
 ###################################################
-# Add all directories in each subdirectory to $PATH
+# Prepend the directories read from stdin. Skips empty input: a stray ":" in
+# PATH means the current directory.
+path_prepend() {
+  _dirs="$(sort -u | paste -sd ':' -)"
+  [ -n "$_dirs" ] && export PATH="$_dirs:$PATH"
+  unset _dirs
+}
+
 export PATH="/usr/local/bin:$PATH"
-[ -d ~/.local/bin ] && export PATH="$(find ~/.local/bin -path '*/.git*' -prune -o \( -type f -o -type l \) -perm -u=x -exec dirname {} \; | sort -u | paste -sd ':' -):$PATH"
-[ -d ~/.local/share/.password-store ] && export PATH="$(find ~/.local/share/.password-store -type d -name '.extensions' | paste -sd ':' -):$PATH"
+# Add all directories in each subdirectory to $PATH
+[ -d ~/.local/bin ] && path_prepend <<EOF
+$(find ~/.local/bin -path '*/.git*' -prune -o \( -type f -o -type l \) -perm -u=x -exec dirname {} \;)
+EOF
+[ -d ~/.local/share/.password-store ] && path_prepend <<EOF
+$(find ~/.local/share/.password-store -type d -name '.extensions')
+EOF
 [ -d /opt/homebrew/bin ] && export PATH="/opt/homebrew/bin:$PATH"
-[ -d /opt/homebrew/Caskroom ] && export PATH="$(find -L /opt/homebrew/Caskroom \( -name bin -o -name MacOS \) -type d -print 2>/dev/null | sort -u | paste -s -d ':' -):$PATH"
-[ -d /opt/homebrew/Cellar ] && export PATH="$(find -L /opt/homebrew/Cellar -name bin -type d -print 2>/dev/null | sort -u | paste -s -d ':' -):$PATH"
-[ -d /opt/homebrew/opt ] && export PATH="$(find -L /opt/homebrew/opt -name bin -type d -print 2>/dev/null | sort -u | paste -s -d ':' -):$PATH"
+# Depth-limited: an unbounded `find -L` walks every installed app and package on
+# each login, and picks up nested node_modules/*/bin that shadow system tools.
+# opt/ links every installed formula, so Cellar does not need its own scan.
+[ -d /opt/homebrew/Caskroom ] && path_prepend <<EOF
+$(find -L /opt/homebrew/Caskroom -mindepth 3 -maxdepth 5 \( -name bin -o -name MacOS \) -type d 2>/dev/null)
+EOF
+[ -d /opt/homebrew/opt ] && path_prepend <<EOF
+$(find -L /opt/homebrew/opt -mindepth 2 -maxdepth 3 -name bin -type d 2>/dev/null)
+EOF
 # GNU coreutils first, so the GNU-flavoured flags used across these dotfiles work.
 [ -d /opt/homebrew/opt/coreutils/libexec/gnubin ] && export PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH"
+unset -f path_prepend
 
 unsetopt PROMPT_SP 2>/dev/null
 

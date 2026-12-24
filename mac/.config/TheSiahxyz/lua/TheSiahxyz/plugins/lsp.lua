@@ -84,6 +84,30 @@ return {
 				},
 			})
 
+			-- mason-lspconfig v2 ignores `handlers` below and starts servers via
+			-- vim.lsp.enable(), which reads vim.lsp.config(). Configure harper here.
+			vim.lsp.config("harper_ls", {
+				filetypes = { "markdown", "python" },
+				settings = {
+					["harper-ls"] = {
+						linters = {
+							ToDoHyphen = false,
+							-- Flags every word not in its dictionary (bytes, R8, ...)
+							SpellCheck = false,
+							SentenceCapitalization = false,
+							-- "This quote has no termination."
+							UnclosedQuotes = false,
+							OrthographicConsistency = false,
+							LongSentences = false,
+						},
+						isolateEnglish = true,
+						markdown = {
+							IgnoreLinkTitle = true,
+						},
+					},
+				},
+			})
+
 			require("mason").setup({
 				pip = {
 					use_python3_host_prog = true,
@@ -109,7 +133,7 @@ return {
 					"tailwindcss",
 					"ts_ls",
 				},
-				automatic_enable = true,
+				automatic_enable = { exclude = { "rust_analyzer" } },
 				handlers = {
 					function(server_name) -- default handler (optional)
 						require("lspconfig")[server_name].setup({
@@ -153,14 +177,20 @@ return {
 							capabilities = capabilities,
 							filetypes = { "markdown", "python" },
 							settings = {
-								ToDoHyphen = false,
-								-- SentenceCapitalization = true,
-								-- SpellCheck = true,
-								isolateEnglish = true,
-								markdown = {
-									-- [ignores this part]()
-									-- [[ also ignores my marksman links ]]
-									IgnoreLinkTitle = true,
+								-- harper only reads options nested under "harper-ls"
+								["harper-ls"] = {
+									linters = {
+										ToDoHyphen = false,
+										-- SentenceCapitalization = true,
+										-- Flags every word not in its dictionary (bytes, R8, ...)
+										SpellCheck = false,
+									},
+									isolateEnglish = true,
+									markdown = {
+										-- [ignores this part]()
+										-- [[ also ignores my marksman links ]]
+										IgnoreLinkTitle = true,
+									},
 								},
 							},
 						})
@@ -260,39 +290,39 @@ return {
 
 			require("mason-tool-installer").setup({
 				ensure_installed = {
-					"bashls", -- bash lsp
 					"beautysh", -- zsh formatter
 					"black", -- python formatter
-					"cssls", -- css lsp
 					"debugpy", -- python debuger
-					"docker_compose_language_service", -- docker compose lsp
-					"dockerls", -- dockerfile lsp
-					"eslint", -- eslint lsp
 					"eslint_d", -- eslint linter
 					"hadolint", -- docker linter
-					"harper_ls", -- grammar lsp
-					"html", -- html lsp
 					"isort", -- python formatter
 					"java-debug-adapter", -- java debugger
 					"java-test", -- java test
-					"jdtls", -- java lsp
 					"js-debug-adapter", -- javascript debugger
-					"jsonls", -- json lsp
-					"lua_ls", -- lua lsp
-					"marksman", -- markdown lsp
 					"markdown-toc", -- markdown toc
 					"prettier", -- prettier formatter
 					"prettierd", -- css, java, javascript, typescript formatter
 					"pylint", -- python linter
-					"pyright", -- python lsp
 					"ruff", -- python formatter
 					"rust-analyzer", -- rust lsp
 					"shellcheck", -- bash lint
 					"shfmt", -- sh formatter
-					"sql-formatter", -- sql formatter
 					"sqlfluff", -- sql linter
-					"sqls", -- sql lsp
+					"sql-formatter", -- sql formatter
 					"stylua", -- lua formatter
+					"bashls", -- bash lsp
+					"cssls", -- css lsp
+					"dockerls", -- dockerfile lsp
+					"docker_compose_language_service", -- docker compose lsp
+					"eslint", -- eslint lsp
+					"harper_ls", -- grammar lsp
+					"html", -- html lsp
+					"jdtls", -- java lsp
+					"jsonls", -- json lsp
+					"lua_ls", -- lua lsp
+					"marksman", -- markdown lsp
+					"pyright", -- python lsp
+					"sqls", -- sql lsp
 					"tailwindcss", -- tailwind lsp
 					"ts_ls", -- typescript lsp
 				},

@@ -14,7 +14,9 @@ if command -v terminal-notifier >/dev/null 2>&1; then
   terminal-notifier -title " Now Playing" -message "$ARTIST - $TITLE" \
     ${ALBUM_ART_PATH:+-contentImage "$ALBUM_ART_PATH"} >/dev/null 2>&1
 else
-  osascript -e "display notification \"$ARTIST - $TITLE\" with title \" Now Playing\"" >/dev/null 2>&1
+  # Passed as arguments: a quote in a title would break (or inject into) the script.
+  osascript -e 'on run {msg, ttl}' -e 'display notification msg with title ttl' -e 'end run' \
+    "$ARTIST - $TITLE" " Now Playing" >/dev/null 2>&1
 fi
 
 # ── Play count ────────────────────────────────────────────────────────────────

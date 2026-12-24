@@ -63,7 +63,7 @@
       {
         "hooks": [
           {
-            "command": "bash '/Users/dts/.config/claude/hooks/herdr-agent-state.sh' session",
+            "command": "bash \"$HOME/.config/claude/hooks/herdr-agent-state.sh\" session",
             "timeout": 10,
             "type": "command"
           }

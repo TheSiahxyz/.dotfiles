@@ -464,7 +464,7 @@ function loadfiles(mode)
 
 		proc_args = { "powershell", "-command", ps_code }
 	else
-		proc_args = { "xclip", "-o", "-selection", "clipboard" }
+		proc_args = { "pbpaste" }
 	end
 
 	subprocess = {

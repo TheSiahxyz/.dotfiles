@@ -4,6 +4,7 @@
 -- (<public@smrk.net>, inbox.smrk.net) or in private.
 
 local mpu = require("mp.utils")
+local input = require("mp.input")
 local sqlite3 = require("lsqlite3")
 
 local history_db_path = mpu.join_path(os.getenv("XDG_DATA_HOME"), "history/mpv.sqlite")
@@ -124,15 +125,19 @@ mp.add_key_binding("alt+r", "play-recent", function()
 		nil
 	)
 	if items[1] then
-		local dmenu = mp.command_native({
-			name = "subprocess",
-			args = { "dmenu", "-l", "20" },
-			capture_stdout = true,
-			playback_only = false,
-			stdin_data = table.concat(items, "\n"),
-		})
-		if dmenu.status == 0 then
-			mp.commandv("loadfile", dmenu.stdout:sub(1, dmenu.stdout:find("\x1f") - 1))
+		-- mpv's own menu (0.39+); there is no dmenu on macOS
+		local titles, paths = {}, {}
+		for i, item in ipairs(items) do
+			local sep = item:find("\x1f", 1, true)
+			paths[i] = item:sub(1, sep - 1)
+			titles[i] = item:sub(sep + 1)
 		end
+		input.select({
+			prompt = "Play recent:",
+			items = titles,
+			submit = function(i)
+				mp.commandv("loadfile", paths[i])
+			end,
+		})
 	end
 end)

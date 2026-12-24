@@ -6,6 +6,7 @@
 #        tmux-keys.sh workspace-up|workspace-down   (reorder the sidebar)
 #        tmux-keys.sh url                       (run as a popup)
 #        tmux-keys.sh pick                      (run as a popup; like tmux-fingers)
+#        tmux-keys.sh join right|down           (run as a popup; pull another tab's focused pane in here)
 PATH=/opt/homebrew/bin:/usr/local/bin:$PATH # herdr may start without the Homebrew path
 h=${HERDR_BIN_PATH:-herdr}
 pane=$HERDR_ACTIVE_PANE_ID
@@ -54,6 +55,20 @@ if [ "$1" = pick ]; then
   else
     printf '%s' "$picked" | pbcopy
   fi
+  exit 0
+fi
+
+if [ "$1" = join ]; then
+  tabs=$({ "$h" workspace list; "$h" tab list; } | jq -rs --arg t "$tab" --arg w "$ws" '
+    (.[0].result.workspaces | map({(.workspace_id): .label}) | add) as $names
+    | .[1].result.tabs | map(select(.tab_id != $t)) | sort_by(.workspace_id != $w)[]
+    | [.tab_id, "\($names[.workspace_id]) / \(.number): \(.label)  (\(.pane_count) panes)"] | @tsv')
+  [ -n "$tabs" ] || { echo "No other tabs"; sleep 1; exit 0; }
+  src=$(printf '%s\n' "$tabs" | fzf --reverse --delimiter '\t' --with-nth 2 --prompt "join $2> " | cut -f 1)
+  [ -n "$src" ] || exit 0
+  any=$("$h" pane list | jq -r --arg t "$src" 'first(.result.panes[] | select(.tab_id == $t) | .pane_id)')
+  id=$("$h" pane layout --pane "$any" | jq -r '.result.layout.focused_pane_id // empty')
+  "$h" pane move "${id:-$any}" --tab "$tab" --target-pane "$pane" --split "$2" --focus >/dev/null || sleep 2
   exit 0
 fi
 

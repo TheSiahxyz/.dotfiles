@@ -142,5 +142,5 @@ if command -v pass >/dev/null 2>&1 && [ -d "${PASSWORD_STORE_DIR:-${HOME}/.passw
 fi
 
 ### --- ASDF --- ###
-command -v brew >/dev/null 2>&1 && [ -f "$(brew --prefix asdf)/libexec/asdf.sh" ] &&
-    . "$(brew --prefix asdf)/libexec/asdf.sh"
+# Fixed path instead of `brew --prefix asdf`, which starts brew twice per shell.
+[ -f /opt/homebrew/opt/asdf/libexec/asdf.sh ] && . /opt/homebrew/opt/asdf/libexec/asdf.sh

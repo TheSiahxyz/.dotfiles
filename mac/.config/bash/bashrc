@@ -458,8 +458,8 @@ rot13() {
 # Trim leading and trailing spaces (for scripts)
 trim() {
   local var=$@
-  var='${var#"${var%%[![:space:]]*}"}' # remove leading whitespace characters
-  var='${var%"${var##*[![:space:]]}"}' # remove trailing whitespace characters
+  var="${var#"${var%%[![:space:]]*}"}" # remove leading whitespace characters
+  var="${var%"${var##*[![:space:]]}"}" # remove trailing whitespace characters
   echo -n "$var"
 }
 

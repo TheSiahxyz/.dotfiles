@@ -3428,7 +3428,6 @@ asscropper.overlay_transparency = option_values.overlay_transparency
 asscropper.overlay_lightness = option_values.overlay_lightness
 
 asscropper.tick_callback = on_tick_listener
-mp.register_event("tick", on_tick_listener)
 
 local used_keybind = SCRIPT_KEYBIND
 -- Disable the default keybind if asked to

@@ -1,7 +1,6 @@
 ### --- Basic Settings --- ###
 set autoquit true
 set cleaner '~/.config/lf/cleaner'
-set dircache false
 set dircounts true
 set dirfirst true
 set dirpreviews false
@@ -87,8 +86,9 @@ cmd copyto ${{
   clear; tput cup $(($(tput lines)/3))
 	tmpdest=$(mktemp)
 	{
-	  sed -e 's/\s*#.*//' -e '/^$/d' -e 's/^\S*\s*//' "${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs"
-	  findmnt -rno TARGET | grep -E "^/mnt/|^/media/$USER/" | while read -r m; do
+	  # eval expands the ${XDG_...} and $HOME in bm-dirs, as bmshortcuts does
+	  eval "printf '%s\n' \"$(sed -e 's/[[:space:]]*#.*//' -e '/^$/d' -e 's/^[^[:space:]]*[[:space:]]*//' "${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs")\""
+	  find /Volumes -mindepth 1 -maxdepth 1 -type d 2>/dev/null | while read -r m; do
 	    printf '%s\n' "$m"
 	    find "$m" -mindepth 1 -maxdepth 2 -type d -not -name '.*' 2>/dev/null || true
 	  done
@@ -335,7 +335,7 @@ cmd on-cd &{{
   zoxide add "$PWD"
   bash -c '
   # display git repository status in your prompt
-  source /usr/share/git/completion/git-prompt.sh
+  source /opt/homebrew/etc/bash_completion.d/git-prompt.sh
   GIT_PS1_SHOWDIRTYSTATE=auto
   GIT_PS1_SHOWSTASHSTATE=auto
   GIT_PS1_SHOWUNTRACKEDFILES=auto
@@ -382,8 +382,9 @@ cmd moveto ${{
   clear; tput cup $(($(tput lines)/3))
 	tmpdest=$(mktemp)
 	{
-	  sed -e 's/\s*#.*//' -e '/^$/d' -e 's/^\S*\s*//' "${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs"
-	  findmnt -rno TARGET | grep -E "^/mnt/|^/media/$USER/" | while read -r m; do
+	  # eval expands the ${XDG_...} and $HOME in bm-dirs, as bmshortcuts does
+	  eval "printf '%s\n' \"$(sed -e 's/[[:space:]]*#.*//' -e '/^$/d' -e 's/^[^[:space:]]*[[:space:]]*//' "${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs")\""
+	  find /Volumes -mindepth 1 -maxdepth 1 -type d 2>/dev/null | while read -r m; do
 	    printf '%s\n' "$m"
 	    find "$m" -mindepth 1 -maxdepth 2 -type d -not -name '.*' 2>/dev/null || true
 	  done
@@ -398,14 +399,30 @@ cmd moveto ${{
 	printf "To:\n   %s\n\n\tmove?[Y/n]" "$destpath"
 	read -r ans
 	case "$ans" in [nN]*) exit;; esac
+  # mv cannot merge directories: moving one onto an existing directory of the
+  # same name fails. Use rsync for that case; each source file is removed only
+  # after its copy is complete, then the empty directories are swept.
+  mvmerge() {
+    _sudo=$1; shift
+    for x in "$@"; do
+      base=${x##*/}
+      if [ -d "$x" ] && [ -d "$destpath/$base" ]; then
+        $_sudo rsync -rt --partial --progress --remove-source-files \
+          -- "$x/" "$destpath/$base/" &&
+        $_sudo find "$x" -depth -type d -empty -delete
+      else
+        $_sudo mv -iv -- "$x" "$destpath"
+      fi
+    done
+  }
   if [ -w "$destpath" ]; then
-    for x in $fx; do mv -iv "$x" "$destpath"; done &&
+    mvmerge "" $fx &&
     osascript -e "display notification \"File(s) moved to $destpath.\" with title \"🚚 File(s) moved.\"" >/dev/null 2>&1
   else
     printf "\nNo write permission on %s. Use sudo?[y/N]" "$destpath"
     read root
     [ "$root" = "y" ] && {
-      for x in $fx; do sudo mv -iv "$x" "$destpath"; done &&
+      mvmerge sudo $fx &&
       osascript -e "display notification \"File(s) moved to $destpath.\" with title \"🚚 File(s) moved (sudo).\"" >/dev/null 2>&1
     }
   fi
@@ -667,6 +684,8 @@ cmd select-mime &{{
   done < /tmp/lf-select-mime-q-$$
   [ -n "$batch" ] && lf -remote "send $id toggle $batch"
   rm -f /tmp/lf-select-mime-$$ /tmp/lf-select-mime-q-$$
+  # Persist and publish once the toggles above have been applied.
+  lf -remote "send $id save-select"
 }}
 cmd select-dirs select-mime 'inode/directory'
 cmd select-files select-mime '-inode/directory'
@@ -967,7 +986,7 @@ map tP tag-prune
 
 # Traversal
 map fa $fzf | { IFS= read -r sel || exit 0; lf -remote "send $id select \"$sel\""; }
-map fb $sed -e 's/\s*#.*//' -e '/^$/d' -e 's/^\S*\s*//' ${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs | fzf | { IFS= read -r d || exit 0; case "$d" in "~"*) d="$HOME${d#?}";; esac; lf -remote "send $id cd \"$d\""; }
+map fb $eval "printf '%s\n' \"$(sed -e 's/[[:space:]]*#.*//' -e '/^$/d' -e 's/^[^[:space:]]*[[:space:]]*//' "${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs")\"" | fzf | { IFS= read -r d || exit 0; case "$d" in "~"*) d="$HOME${d#?}";; esac; lf -remote "send $id cd \"$d\""; }
 map fD zi
 map fd $find . -type d | fzf | { IFS= read -r sel || exit 0; lf -remote "send $id select \"$sel\""; }
 map ff fzf_files

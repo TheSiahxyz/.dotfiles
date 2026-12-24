@@ -31,31 +31,6 @@
             ]
           },
           {
-            "description": "Option+D opens Spotlight (Cmd+Space)",
-            "manipulators": [
-              {
-                "from": {
-                  "key_code": "d",
-                  "modifiers": {
-                    "mandatory": [
-                      "option"
-                    ]
-                  }
-                },
-                "to": [
-                  {
-                    "key_code": "spacebar",
-                    "modifiers": [
-                      "left_command"
-                    ],
-                    "repeat": false
-                  }
-                ],
-                "type": "basic"
-              }
-            ]
-          },
-          {
             "description": "Tap Caps Lock for ESC or Hold for Control",
             "manipulators": [
               {

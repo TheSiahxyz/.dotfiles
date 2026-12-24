@@ -6,12 +6,12 @@ task_attributes="priority,project,tags,description"
 --sort:"urgency-,annot"
 --active-tasks:"+PENDING"
 EDITOR=nvim
-path_ext=/usr/share/taskopen/scripts
+path_ext=/opt/homebrew/share/taskopen/scripts
 [Actions]
 nvimline.target=annotations
 nvimline.labelregex=".*"
 nvimline.regex="^nvimline:(\\d+):(.*)"
-nvimline.command="$HOME/.local/bin/task/taskopen-line $FILE $TASK_DESCRIPTION"
+nvimline.command="$HOME/.local/bin/task/taskwarrior-tui/taskopen-line $FILE $TASK_DESCRIPTION"
 nvimline.modes="batch,any,normal"
 files.target=annotations
 files.labelregex=".*"

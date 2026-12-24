@@ -30,7 +30,7 @@ macro c set browser "clonerepo" ; open-in-browser ; set browser linkhandler ; --
 macro e set browser "nvim ~/.config/newsboat/config" ; open-in-browser ; set browser linkhandler ; -- "Open newsboat config"
 macro g set browser "~/.config/newsboat/gitdiff.py --raw %u | $(command -v delta >/dev/null && echo 'delta --paging=never --width=variable' || echo cat) | less -RS" ; open-in-browser ; set browser linkhandler ; -- "Read commit diff in a pager (arrows scroll sideways)"
 macro l set browser "lynx" ; open-in-browser ; set browser linkhandler ; -- "Open link in lynx"
-macro m set browser "mpc add $(yt-dlp -f bestaudio --get-url %u | tail -n 1) && mpc play" ; open-in-browser ; -- "Play link in mpc"
+macro m set browser "mpc add $(yt-dlp -f bestaudio --get-url %u | tail -n 1) && mpc play" ; open-in-browser ; set browser linkhandler ; -- "Play link in mpc"
 macro M set browser "qndl -m" ; open-in-browser ; set browser linkhandler ; -- "Download a music file via taskspooler"
 macro o open-in-browser ; -- "Open link based on types"
 macro t set browser "peertubetorrent %u 480" ; open-in-browser ; set browser linkhandler ; -- "Peertube torrent 480p"
@@ -39,7 +39,7 @@ macro v set browser "nohup mpv %u >/dev/null 2>&1 &" ; open-in-browser ; set bro
 macro V set browser "qndl -v" ; open-in-browser ; set browser linkhandler ; -- "Download a video file via taskspooler"
 macro w set browser "w3m" ; open-in-browser ; set browser linkhandler ; -- "Open link in w3m"
 macro y set browser "printf %s %u | pbcopy" ; open-in-browser ; set browser linkhandler ; -- "Copy link to clipboard"
-macro Y set browser "pipe-viewer --comments=%u" ; open-in-browser ; set browser linkhandler -- "Open youtube comments via pipe-viewer"
+macro Y set browser "pipe-viewer --comments=%u" ; open-in-browser ; set browser linkhandler ; -- "Open youtube comments via pipe-viewer"
 
 # Colors
 color listnormal cyan default

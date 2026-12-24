@@ -7,6 +7,12 @@ source "$CONFIG_DIR/colors.sh"
 BATTERY_INFO=$(pmset -g batt | grep -Eo "[0-9]+%" | cut -d% -f1)
 POWER_SOURCE=$(pmset -g ps | head -1)
 
+# No battery (desktop Mac): hide the item instead of showing a bare "%"
+if [[ -z "$BATTERY_INFO" ]]; then
+    sketchybar --set "$NAME" drawing=off
+    exit 0
+fi
+
 # Check if charging
 if [[ $POWER_SOURCE == *"AC Power"* ]]; then
     CHARGING=true

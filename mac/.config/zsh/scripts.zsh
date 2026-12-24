@@ -175,8 +175,8 @@ function copy_contents() {
 
     # Check if a file was found or selected
     if [ -n "$file" ]; then
-        # Use `sed` to delete only the last newline character
-        cat "$file" | sed ':a;N;$!ba;s/\n$//' | pbcopy
+        # Delete only the last newline character (BSD sed cannot do this)
+        perl -pe 'chomp if eof' "$file" | pbcopy
         echo "Contents of '$file' copied to clipboard."
     else
         echo "No file selected."
@@ -321,7 +321,7 @@ function fzf_directory() {
 # search scripts in ~/.local/bin
 alias sscs=search_scripts
 function search_scripts() {
-    choice="$(find ${HOME}/.local/bin -mindepth 1 -not -path "${HOME}/.local/bin/zsh" -not -path "${HOME}/.local/bin/zsh/*" -printf '%P\n' | fzf)"
+    choice="$(find ${HOME}/.local/bin -mindepth 1 -not -path "${HOME}/.local/bin/zsh" -not -path "${HOME}/.local/bin/zsh/*" | sed "s|^${HOME}/.local/bin/||" | fzf)"
     [ -f "$HOME/.local/bin/$choice" ] && $EDITOR "$HOME/.local/bin/$choice"
 }
 
@@ -631,7 +631,7 @@ function change_nvim_config_dir() {
     if [[ -d "$config_path" ]]; then
         cp -r "$config_path/." "$target_dir" > /dev/null 2>&1
         echo "Successfully applied $selected_dir configuration."
-        shortcuts >/dev/null
+        bmshortcuts >/dev/null
     else
         echo "Configuration directory for $selected_dir does not exist."
         return 3

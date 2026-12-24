@@ -171,7 +171,7 @@ local st_keys = {
   -- fullscreen, new terminal             st: Alt+f, F11, Alt+Shift+Return
   { key = "f", mods = "CMD", action = act.ToggleFullScreen },
   { key = "F11", mods = "NONE", action = act.ToggleFullScreen },
-  { key = "Return", mods = "CMD|SHIFT", action = act.SpawnWindow },
+  { key = "Enter", mods = "CMD|SHIFT", action = act.SpawnWindow },
   -- scrollback                           st: Alt+y/e line, Alt+u/d page
   { key = "y", mods = "CMD", action = act.ScrollByLine(-1) },
   { key = "e", mods = "CMD", action = act.ScrollByLine(1) },

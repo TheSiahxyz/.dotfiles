@@ -5,7 +5,7 @@ vbd     ${XDG_CONFIG_HOME:-${HOME}/.config}/shell/bm-dirs                       
 vbf     ${XDG_CONFIG_HOME:-${HOME}/.config}/shell/bm-files                      # This file, a list of bookmarked files
 vbi     ${XDG_CONFIG_HOME:-${HOME}/.config}/shell/inputrc                       # This file is for gnu readline
 vbp     ${XDG_CONFIG_HOME:-${HOME}/.config}/bash/bash_profile                   # Bash profile
-vcr     ${XDG_DOTFILES_DIR:-${HOME}/.dotfiles}/$(whereami)/.config/crons        # Cron job list
+vcr     ${XDG_CONFIG_HOME:-${HOME}/.config}/crons                               # Cron job list
 vcs     ${XDG_CONFIG_HOME:-${HOME}/.config}/claude/settings.json                # Claude settings
 vff     ${XDG_CONFIG_HOME:-${HOME}/.config}/fastfetch/config.jsonc              # Fastfetch config
 vga     ${XDG_CONFIG_HOME:-${HOME}/.config}/shell/git-aliasrc                   # Git aliases
@@ -13,6 +13,7 @@ vgc     ${XDG_CONFIG_HOME:-${HOME}/.config}/git/config                          
 vgi     ${XDG_CONFIG_HOME:-${HOME}/.config}/git/ignore                          # Git ignore
 vgn     $HOME/.gnupg/gpg-agent.conf                                             # GNUPG config
 vgs     $HOME/.gnupg/sshcontrol                                                 # GNUPG SSH control config
+vhr     ${XDG_CONFIG_HOME:-${HOME}/.config}/herdr/config.toml                   # Herdr config
 vlf     ${XDG_CONFIG_HOME:-${HOME}/.config}/lf/lfrc                             # LF (file browser) config
 vlg     ${XDG_CONFIG_HOME:-${HOME}/.config}/lazygit/config.yml                  # Lazygit config
 vls     ${XDG_CONFIG_HOME:-${HOME}/.config}/lf/scope                            # LF's scope/preview file

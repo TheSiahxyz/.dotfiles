@@ -47,8 +47,8 @@ alias cf='cd "$(dirname "$(readlink -f health.lua)")"'
 alias pd='cd -'
 
 # chmod
-alias che='find . -type f -exec chmod +x {};'
-alias chfd='find . -type d -exec chmod 755 {}; -o -type f -exec chmod 644 {};'
+alias che='find . -type f -exec chmod +x {} +'
+alias chfd='find . -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +'
 alias cx='chmod a+x'
 alias 000='chmod -R 000'
 alias 600='chmod -R 600'

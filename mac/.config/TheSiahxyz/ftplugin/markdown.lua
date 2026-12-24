@@ -1,10 +1,9 @@
 -- Function to check if the current file is in the Obsidian repository
 local function is_in_obsidian_repo()
 	local current_file_path = vim.fn.expand("%:p:h")
-	local user = os.getenv("USER") -- Get the current user's name from the environment variable
-	local obsidian_path = "/home/" .. user .. "/Private/repos/Obsidian/"
+	local obsidian_path = vim.env.HOME .. "/Private/repos/Obsidian/"
 
-	return string.find(current_file_path, obsidian_path) ~= nil
+	return string.find(current_file_path .. "/", obsidian_path, 1, true) ~= nil
 end
 
 function BoldMe()
@@ -328,9 +327,10 @@ for key, value in pairs(markdown_settings) do
 end
 
 -- MarkdownPreview settings
--- Get the BROWSER environment variable
+-- The plugin runs `open -a <browser>`, so strip that part from $BROWSER
+-- ("open -a Firefox"). Empty means the default browser.
 local markdown_preview_settings = {
-	browser = os.getenv("BROWSER") or "/usr/bin/firefox",
+	browser = ((os.getenv("BROWSER") or ""):gsub("^open %-a ", "")),
 	echo_preview_url = 0,
 }
 

@@ -254,8 +254,9 @@ on-mode-changed = ['exec-and-forget /opt/homebrew/opt/sketchybar/bin/sketchybar 
     # AeroSpace housekeeping (reload config, reset layout, ...)
     alt-shift-semicolon = 'mode service'
 
-    # disable "hide application"
-    cmd-h = []
+    # Do not bind cmd-h here to disable "hide application": AeroSpace would take
+    # the key from every app, and kitty/alacritty/wezterm need it for M-h (tmux,
+    # nvim). karabiner.json disables it everywhere except in the terminals.
 
 # Super+space <key> in dwm
 [mode.apps.binding]
@@ -291,7 +292,7 @@ on-mode-changed = ['exec-and-forget /opt/homebrew/opt/sketchybar/bin/sketchybar 
 # Super+space v <key>
 [mode.apps-v.binding]
     esc = 'mode main'
-    w = ['mode main', 'exec-and-forget /Applications/kitty.app/Contents/MacOS/kitty -o allow_remote_control=yes -o confirm_os_window_close=0 --title "vimwiki" /bin/zsh -lc "nvim -c VimwikiIndex 1; /Applications/kitty.app/Contents/MacOS/kitten @ close-window --self"']
+    w = ['mode main', 'exec-and-forget /Applications/kitty.app/Contents/MacOS/kitty -o allow_remote_control=yes -o confirm_os_window_close=0 --title "vimwiki" /bin/zsh -lc "nvim -c VimwikiIndex; /Applications/kitty.app/Contents/MacOS/kitten @ close-window --self"']
 
 # Super+m <key> in dwm
 [mode.music.binding]
