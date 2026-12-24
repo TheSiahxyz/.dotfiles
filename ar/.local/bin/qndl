@@ -334,12 +334,74 @@ download_music() {
     --output "$_fmt"
 }
 
+# Read a stream's frame rate directly, rounded (59.94 → 60). Empty on failure.
+probe_fps() {
+  timeout 15 ffprobe -v error -select_streams v:0 \
+    -show_entries stream=avg_frame_rate -of default=nw=1:nk=1 "$1" 2>/dev/null |
+    awk -F/ 'NR == 1 && $1 > 0 { printf "%.0f", $1 / ($2 ? $2 : 1) }'
+}
+
+# Print "<res>p (<N>fps)" menu lines for each frame rate the URL offers at 1440p
+# and 1080p, highest first. Resolution means the short side, so portrait
+# 1080x1920 counts as 1080p. When the site doesn't report fps (e.g. Soop) the
+# stream itself is probed. Plain "<res>p" if fps stays unknown; a resolution the
+# video doesn't have is left out.
+get_quality_choices() {
+  _url="$1"
+  _cookies="$(get_cookies)"
+  set -- --no-warnings --no-playlist --playlist-items 1 \
+    --print '%(formats.:.{width,height,fps,url})j'
+  [ -n "$_cookies" ] && set -- "$@" --cookies-from-browser "$_cookies"
+
+  _formats="$(yt-dlp "$@" -- "$_url" 2>/dev/null | head -n 1)"
+  for _res in 1440 1080; do
+    get_fps_choices "$_res" "$_formats"
+  done
+}
+
+# Menu lines for one resolution, given the formats JSON from yt-dlp.
+get_fps_choices() {
+  [ -z "$2" ] && printf '%sp\n' "$1" && return 0
+
+  _matches="$(printf '%s' "$2" | jq -c --argjson res "$1" \
+    '[.[] | select(.height and ([.width // .height, .height] | min) == $res)]' 2>/dev/null)"
+  [ -z "$_matches" ] && printf '%sp\n' "$1" && return 0
+  [ "$_matches" = "[]" ] && return 0
+
+  _rates="$(printf '%s' "$_matches" | jq -r '[.[].fps // 0 | round | select(. > 0)] | unique | reverse[]')"
+  [ -z "$_rates" ] && _rates="$(probe_fps "$(printf '%s' "$_matches" | jq -r '.[0].url // empty')")"
+  [ -z "$_rates" ] && printf '%sp\n' "$1" && return 0
+  printf '%s\n' "$_rates" | sed "s/.*/${1}p (&fps)/"
+}
+
+# "<res>p" / "<res>p (<N>fps)" → yt-dlp format selector. Portrait is tried first,
+# then landscape. The fps range also matches fractional rates (59.94 → 60).
+# Falls back to any fps, then anything below <res>, then the smallest format.
+format_quality() {
+  _res="${1%%p*}"
+  _portrait="[width=${_res}][height>${_res}]"
+  _any="bv*${_portrait}+ba/b${_portrait}/bv*[height<=${_res}]+ba/b[height<=${_res}]/w"
+  case "$1" in
+  *"fps)")
+    _fps="${1#*(}"
+    _fps="${_fps%fps)}"
+    _range="[fps>=$((_fps - 1)).5][fps<${_fps}.5]"
+    _tall="${_portrait}${_range}"
+    _wide="[height=${_res}]${_range}"
+    printf '%s' "bv*${_tall}+ba/b${_tall}/bv*${_wide}+ba/b${_wide}/${_any}"
+    ;;
+  *) printf '%s' "$_any" ;;
+  esac
+}
+
 download_video() {
   _url="$1"
   _output_dir="${XDG_VIDEOS_DIR:-$HOME/Videos}"
   _format="${_output_dir}/%(title)s [%(id)s].%(ext)s"
 
-  _video_ext="$(printf 'best\n60fps\n30fps\nsection\nmp4\nmkv' | dmenu -i -p 'Choose an encoding (default: 1080p)')" ||
+  notify "🔍 Checking available formats…" "$_url"
+  _choices="$(get_quality_choices "$_url")"
+  _video_ext="$(printf '%s\n' best ${_choices:+"$_choices"} section mp4 mkv | dmenu -i -p 'Choose a quality')" ||
     die "⛔ Video encoding selection cancelled" ""
 
   _format_val=""
@@ -349,11 +411,8 @@ download_video() {
   best)
     _format_val="bestvideo+bestaudio/best"
     ;;
-  60fps)
-    _format_val="((bv*[fps=60]/bv*)[height<=1080]/(wv*[fps=60]/wv*))+ba/(b[fps=60]/b)[height<=1080]/(w[fps=60]/w)"
-    ;;
-  30fps)
-    _format_val="((bv*[fps=30]/bv*)[height<=1080]/(wv*[fps=30]/wv*))+ba/(b[fps=30]/b)[height<=1080]/(w[fps=30]/w)"
+  1440p* | 1080p*)
+    _format_val="$(format_quality "$_video_ext")"
     ;;
   section)
     _format_val="bestvideo+bestaudio/best"
