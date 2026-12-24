@@ -350,13 +350,21 @@ get_quality_choices() {
   _url="$1"
   _cookies="$(get_cookies)"
   set -- --no-warnings --no-playlist --playlist-items 1 \
-    --print '%(formats.:.{width,height,fps,url})j'
+    --format 'bestvideo+bestaudio/best' \
+    --print '%(ext)s' --print '%(formats.:.{width,height,fps,url})j'
   [ -n "$_cookies" ] && set -- "$@" --cookies-from-browser "$_cookies"
 
-  _formats="$(yt-dlp "$@" -- "$_url" 2>/dev/null | head -n 1)"
+  _probe="$(yt-dlp "$@" -- "$_url" 2>/dev/null | head -n 2)"
+  _best_ext="$(printf '%s\n' "$_probe" | sed -n 1p)"
+  _formats="$(printf '%s\n' "$_probe" | sed -n 2p)"
   for _res in 1440 1080; do
     get_fps_choices "$_res" "$_formats"
   done
+  # "best" already gives mp4 on some sites; offer mp4 only when it wouldn't.
+  case "$_best_ext" in
+  '' | mp4) ;;
+  *) printf 'mp4\n' ;;
+  esac
 }
 
 # Menu lines for one resolution, given the formats JSON from yt-dlp.
@@ -394,6 +402,12 @@ format_quality() {
   esac
 }
 
+# Second menu, for entries that aren't a quality themselves (mp4, section).
+# $1 = prompt, $2 = choices from get_quality_choices.
+choose_resolution() {
+  printf '%s\n' best ${2:+"$2"} | grep -vx mp4 | dmenu -i -p "$1"
+}
+
 download_video() {
   _url="$1"
   _output_dir="${XDG_VIDEOS_DIR:-$HOME/Videos}"
@@ -404,27 +418,31 @@ download_video() {
   _quality="$(printf '%s\n' best ${_choices:+"$_choices"} section | dmenu -i -p 'Choose a quality')" ||
     die "⛔ Quality selection cancelled" ""
 
-  _format_val=""
+  # mp4 and section aren't qualities, so they ask for the resolution separately.
+  _remux_ext=""
   _sections=""
   case "$_quality" in
-  best)
-    _format_val="bestvideo+bestaudio/best"
-    ;;
-  1440p* | 1080p*)
-    _format_val="$(format_quality "$_quality")"
+  mp4)
+    _remux_ext="mp4"
+    _quality="$(choose_resolution 'mp4 quality' "$_choices")" ||
+      die "⛔ Quality selection cancelled" ""
     ;;
   section)
-    _format_val="bestvideo+bestaudio/best"
     _sections="$(printf '' | dmenu -p 'Section [h:m:s-h:m:s] (e.g. 1:02:30-1:10:00, 10:00-20:00, 30:00-inf):')" ||
       die "⛔ Section selection cancelled" ""
     _sections="$(printf '%s' "$_sections" | tr -d '[:space:]')"
     [ -z "$_sections" ] && die "⛔ No section specified" ""
     validate_section "$_sections" ||
       die "⛔ Invalid section: $_sections" "Use START-END, e.g. 1:02:30-1:10:00, 10:00-20:00, 90-150, 30:00-inf (start must be before end)."
+    _quality="$(choose_resolution 'Section quality' "$_choices")" ||
+      die "⛔ Quality selection cancelled" ""
     ;;
-  *)
-    die "⛔ Unknown quality: $_quality" "Pick one of the menu entries."
-    ;;
+  esac
+
+  case "$_quality" in
+  best) _format_val="bestvideo+bestaudio/best" ;;
+  1440p* | 1080p*) _format_val="$(format_quality "$_quality")" ;;
+  *) die "⛔ Unknown quality: $_quality" "Pick one of the menu entries." ;;
   esac
 
   # Non-section paths use the regular playlist prompt + standard filename.
@@ -521,6 +539,8 @@ download_video() {
     # per HTTP GET, which silently truncated ~12 MiB HLS fragments and forced
     # them to be skipped. Capping per-request bytes under that limit splits
     # each fragment into multiple Range requests so none hit the cutoff.
+    # mp4: prefer native mp4 streams at the chosen resolution and fps; if there
+    # are none, --remux-video repackages without re-encoding.
     enqueue "video" "$_url" "$_filename" \
       "$_pl_flag" \
       --buffer-size 1M \
@@ -529,6 +549,7 @@ download_video() {
       --embed-thumbnail \
       --no-sponsorblock \
       --format "$_format_val" \
+      ${_remux_ext:+--remux-video "$_remux_ext" --format-sort "res,fps,ext:mp4:m4a"} \
       --output "$_fmt"
   fi
 }
