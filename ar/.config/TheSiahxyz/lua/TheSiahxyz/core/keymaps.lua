@@ -133,10 +133,9 @@ vim.keymap.set("n", "<leader><C-d>", ":%d_<cr>", { desc = "Delete all lines to b
 
 -- Diagnostic
 local diagnostic_goto = function(next, severity)
-	local go = next and vim.diagnostic.goto_next or vim.diagnostic.goto_prev
 	severity = severity and vim.diagnostic.severity[severity] or nil
 	return function()
-		go({ severity = severity })
+		require("TheSiahxyz.utils.diagnostic").jump(next and 1 or -1, severity)
 	end
 end
 -- vim.keymap.set("n", "[d", diagnostic_goto(false), { desc = "Previous diagnostic" })

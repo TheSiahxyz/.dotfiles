@@ -48,7 +48,7 @@ local ui = require("user-input-module")
 local list = require("scroll-list")
 
 local o = {
-	API_key = io.popen("pass show api/google-cloud/youtube-search"):read("*a"):gsub("%s+", ""),
+	API_key = io.popen("pass show api/google-cloud/youtube-search 2>/dev/null"):read("*a"):gsub("%s+", ""),
 
 	--number of search results to show in the list
 	num_results = 40,

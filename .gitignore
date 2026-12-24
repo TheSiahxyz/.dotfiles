@@ -7,3 +7,9 @@ ar/.config/yazi/plugins/*
 !ar/.config/yazi/plugins/office.yazi
 !ar/.config/yazi/plugins/parent-arrow.yazi
 !ar/.config/yazi/plugins/sudo-demo.yazi
+mac/.config/yazi/plugins/*
+!mac/.config/yazi/plugins/compress.yazi
+!mac/.config/yazi/plugins/folder-rules.yazi
+!mac/.config/yazi/plugins/office.yazi
+!mac/.config/yazi/plugins/parent-arrow.yazi
+!mac/.config/yazi/plugins/sudo-demo.yazi

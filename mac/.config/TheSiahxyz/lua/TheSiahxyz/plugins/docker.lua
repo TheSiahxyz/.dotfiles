@@ -12,12 +12,12 @@ return {
 			config_search_start = function()
 				if vim.g.devcontainer_selected_config == nil or vim.g.devcontainer_selected_config == "" then
 					local candidates = vim.split(
-						vim.fn.glob(vim.loop.cwd() .. "/.devcontainer/**/devcontainer.json"),
+						vim.fn.glob(vim.uv.cwd() .. "/.devcontainer/**/devcontainer.json"),
 						"\n",
 						{ trimempty = true }
 					)
 					if #candidates < 2 then
-						vim.g.devcontainer_selected_config = vim.loop.cwd()
+						vim.g.devcontainer_selected_config = vim.uv.cwd()
 					else
 						local choices = { "Select devcontainer config file to use:" }
 						for idx, candidate in ipairs(candidates) do
@@ -34,14 +34,14 @@ return {
 				return vim.g.devcontainer_selected_config
 			end,
 			workspace_folder_provider = function()
-				-- By default this function uses first workspace folder for integrated lsp if available and vim.loop.cwd() as a fallback
+				-- By default this function uses first workspace folder for integrated lsp if available and vim.uv.cwd() as a fallback
 				-- This is used to replace `${localWorkspaceFolder}` in devcontainer.json
 				-- Also used for creating default .devcontainer.json file
 				local bufdir = vim.fn.expand("%:p:h")
 				if bufdir ~= nil and bufdir ~= "" then
 					return bufdir
 				end
-				return vim.loop.cwd() or vim.fn.getcwd() or "."
+				return vim.uv.cwd() or vim.fn.getcwd() or "."
 			end,
 			-- terminal_handler = function(command)
 			-- 	-- By default this function creates a terminal in a new tab using :terminal command

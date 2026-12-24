@@ -9,7 +9,7 @@ return {
 			save_on_toggle = true,
 			sync_on_ui_close = false, -- save over session
 			key = function() -- define how to identify list
-				return vim.loop.cwd()
+				return vim.uv.cwd()
 			end,
 		},
 	},

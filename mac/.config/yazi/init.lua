@@ -37,7 +37,7 @@ require("smart-enter"):setup({
 })
 
 require("full-border"):setup({
-	type = ui.Border.PLAIN, -- or ui.Border.ROUNDED
+	set = "plain", -- or "rounded"
 })
 
 th.git = th.git or {}
@@ -49,6 +49,8 @@ th.git.ignored_sign = "X"
 th.git.updated_sign = "U"
 
 require("git"):setup()
+
+require("mime-ext"):setup()
 
 require("mactag"):setup({
 	keys = {

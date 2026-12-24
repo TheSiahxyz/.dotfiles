@@ -55,7 +55,7 @@
 [difftool "vscode"]
   cmd = code --wait --diff $LOCAL $REMOTE
 [include]
-  path = ~/.config/git/themes.gitconfig
+  path = /usr/share/git-delta/themes.gitconfig
 [init]
   defaultBranch = master
 [interactive]

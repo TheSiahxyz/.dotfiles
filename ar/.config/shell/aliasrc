@@ -67,8 +67,8 @@ alias cf='cd "$(dirname "$(readlink -f health.lua)")"'
 alias pd='cd -'
 
 # chmod
-alias che='find . -type f -exec chmod +x {};'
-alias chfd='find . -type d -exec chmod 755 {}; -o -type f -exec chmod 644 {};'
+alias che='find . -type f -exec chmod +x {} +'
+alias chfd='find . -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +'
 alias cx='chmod a+x'
 alias 000='chmod -R 000'
 alias 600='chmod -R 600'
@@ -223,7 +223,7 @@ balias fdn='find . -name "'
 alias lg="lazygit"
 alias gu="gitupdate"
 alias ggg="ssh $THESIAH_GIT"
-alias gis="githubissuesync"
+alias gis="git-issue-sync"
 
 # grep
 ialias -g grep='grep --color=auto --exclude-dir={.bzr,CVS,.git,.hg,.svn}'
@@ -361,7 +361,7 @@ alias scim='sc-im'
 ialias scp='scp -r'
 
 # scripts
-alias cs='createscript'
+alias cs='createsh'
 alias tmzs='timezones'
 
 # setxkbmap
@@ -371,18 +371,15 @@ alias RM='setxkbmap -option'
 alias sha1='openssl sha1'
 
 # shell
-alias tobash="sudo chsh $USER -s /bin/bash && 'Now log out.'"
-alias tozsh="sudo chsh $USER -s /bin/zsh && 'Now log out.'"
-alias tofish="sudo chsh $USER -s /bin/fish && 'Now log out.'"
+alias tobash="sudo chsh $USER -s /bin/bash && echo 'Now log out.'"
+alias tozsh="sudo chsh $USER -s /bin/zsh && echo 'Now log out.'"
+alias tofish="sudo chsh $USER -s /bin/fish && echo 'Now log out.'"
 
 # shellcheck
 alias shck='shellcheck --color=always'
 
 # shortcut
 alias ref='shortcuts >/dev/null; source ${XDG_CONFIG_HOME:-${HOME}/.config}/shell/shortcutrc; source ${XDG_CONFIG_HOME:-${HOME}/.config}/shell/shortcutenvrc; source ${XDG_CONFIG_HOME:-${HOME}/.config}/shell/zshnameddirrc'
-
-# skype
-alias skype='skypeforlinux'
 
 # sql
 alias lsql='env -u PGSERVICEFILE lazysql'
@@ -397,11 +394,11 @@ alias sm='setopt no_nomatch && rm -rf *.rej *.orig >/dev/null 2>&1'
 alias smi='setopt no_nomatch && rm -rf *.rej *.orig >/dev/null 2>&1 && unsetopt no_nomatch; sudo make clean install; rm -f config.h'
 
 # suffix
-alias -s {pdf,PDF}='background mupdf'
-alias -s {jpg,JPG,png,PNG}='background gpicview'
+alias -s {pdf,PDF}='background zathura'
+alias -s {jpg,JPG,png,PNG}='background nsxiv'
 alias -s {ods,ODS,odt,ODT,odp,ODP,doc,DOC,docx,DOCX,xls,XLS,xlsx,XLSX,xlsm,XLSM,ppt,PPT,pptx,PPTX,csv,CSV}='background libreoffice'
-alias -s {html,HTML}='background chromium'
-alias -s {mp4,MP4,mov,MOV,mkv,MKV}='background vlc'
+alias -s {html,HTML}='background librewolf'
+alias -s {mp4,MP4,mov,MOV,mkv,MKV}='background mpv'
 alias -s {zip,ZIP,war,WAR}="unzip -l"
 alias -s {jar,JAR}="java -jar"
 alias -s gz="tar -tf"
@@ -479,7 +476,7 @@ alias xvncs='x11vnc -display :0 -usepw'
 alias w1='watch -n 1'
 
 # wget
-ialias wget --hsts-file="${XDG_CACHE_HOME:-${HOME}/.cache}/wget-hsts"
+ialias wget="wget --hsts-file=${XDG_CACHE_HOME:-${HOME}/.cache}/wget-hsts"
 
 # w3m
 alias w3m="w3m -config ${XDG_CONFIG_HOME:-${HOME}/.config}/w3m/config"

@@ -86,7 +86,8 @@ cmd copyto ${{
   clear; tput cup $(($(tput lines)/3))
 	tmpdest=$(mktemp)
 	{
-	  sed -e 's/\s*#.*//' -e '/^$/d' -e 's/^\S*\s*//' "${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs"
+	  # eval expands the ${XDG_...} and $HOME in bm-dirs, as shortcuts does
+	  eval "printf '%s\n' \"$(sed -e 's/[[:space:]]*#.*//' -e '/^$/d' -e 's/^[^[:space:]]*[[:space:]]*//' "${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs")\""
 	  findmnt -rno TARGET | grep -E "^/mnt/|^/media/$USER/" | while read -r m; do
 	    printf '%s\n' "$m"
 	    find "$m" -mindepth 1 -maxdepth 2 -type d -not -name '.*' 2>/dev/null || true
@@ -381,7 +382,8 @@ cmd moveto ${{
   clear; tput cup $(($(tput lines)/3))
 	tmpdest=$(mktemp)
 	{
-	  sed -e 's/\s*#.*//' -e '/^$/d' -e 's/^\S*\s*//' "${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs"
+	  # eval expands the ${XDG_...} and $HOME in bm-dirs, as shortcuts does
+	  eval "printf '%s\n' \"$(sed -e 's/[[:space:]]*#.*//' -e '/^$/d' -e 's/^[^[:space:]]*[[:space:]]*//' "${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs")\""
 	  findmnt -rno TARGET | grep -E "^/mnt/|^/media/$USER/" | while read -r m; do
 	    printf '%s\n' "$m"
 	    find "$m" -mindepth 1 -maxdepth 2 -type d -not -name '.*' 2>/dev/null || true
@@ -686,7 +688,7 @@ cmd share-samba ${{
   printf "%s\n\t" "$fx"
   printf "Share this folder?[y/N]"
   read ans
-  [ $ans = "y" ] && dmenusamba "$f"
+  [ $ans = "y" ] && dmenusmbadd "$f"
 }}
 
 # Select
@@ -1031,7 +1033,7 @@ map tP tag-prune
 
 # Traversal
 map fa $fzf | { IFS= read -r sel || exit 0; lf -remote "send $id select \"$sel\""; }
-map fb $sed -e 's/\s*#.*//' -e '/^$/d' -e 's/^\S*\s*//' ${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs | fzf | { IFS= read -r d || exit 0; case "$d" in "~"*) d="$HOME${d#?}";; esac; lf -remote "send $id cd \"$d\""; }
+map fb $eval "printf '%s\n' \"$(sed -e 's/[[:space:]]*#.*//' -e '/^$/d' -e 's/^[^[:space:]]*[[:space:]]*//' "${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs")\"" | fzf | { IFS= read -r d || exit 0; case "$d" in "~"*) d="$HOME${d#?}";; esac; lf -remote "send $id cd \"$d\""; }
 map fD zi
 map fd $find . -type d | fzf | { IFS= read -r sel || exit 0; lf -remote "send $id select \"$sel\""; }
 map ff fzf_files
