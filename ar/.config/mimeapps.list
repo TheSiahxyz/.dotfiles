@@ -31,3 +31,4 @@ x-scheme-handler/magnet=torrent.desktop;
 x-scheme-handler/msteams=teams-for-linux.desktop;
 x-scheme-handler/claude-cli=claude-code-url-handler.desktop
 x-scheme-handler/web+msteams=teams-for-linux.desktop;
+x-scheme-handler/ridi=ridibooks.desktop
