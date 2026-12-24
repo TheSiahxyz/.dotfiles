@@ -1,123 +1,108 @@
 #!/bin/sh
 
-# Auto workflow script for git push with content/ directory handling
-# Usage: ppts
-#   Automatically: git add ., commit without content/, push to origin, then add content/ and push to home
+# Commit everything in the THESIAH repository and push it to two remotes:
+#   home    the full history, content/ included
+#   origin  content/ left out
+#
+# origin does not get the local commits, because pushing one also pushes every
+# commit before it, and with them content/. It gets commits of its own instead: a
+# snapshot of the current files minus content/, on top of what is already there.
+# So never pull or merge origin into the local branch, use home for that: the
+# merge could delete content/.
 
-# Always cd to THESIAH repository
+branch="master"
+private="content"
+
+die() {
+  echo "Error: $*" >&2
+  exit 1
+}
+
+[ "$#" -eq 0 ] || {
+  echo "Usage: ${0##*/}"
+  echo "  Commit all changes, push them to home, and push them without $private/ to origin"
+  exit 1
+}
+
 THESIAH_REPO="${THESIAH_WWW:-${HOME}/Private/repos/THESIAH}"
+cd "$THESIAH_REPO" 2>/dev/null || die "THESIAH repository not found at $THESIAH_REPO"
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "Not a git repository: $THESIAH_REPO"
+cd "$root" || exit 1
+[ "$(git symbolic-ref --short -q HEAD)" = "$branch" ] || die "$branch is not checked out."
 
-if [ ! -d "$THESIAH_REPO" ]; then
-  echo "Error: THESIAH repository not found at $THESIAH_REPO"
-  exit 1
+# Commit in two steps, to keep content/ apart in the local history too
+commit_all() {
+  git add -A || return 1
+  git reset -q -- "$private" 2>/dev/null
+  git diff --cached --quiet || git commit -q -m "Update (without $private/)" || return 1
+  git add -A || return 1
+  git diff --cached --quiet || git commit -q -m "Update $private/" || return 1
+}
+
+# Print a commit with the current files minus content/, on top of commit $1 (if any)
+snapshot() {
+  tmp="$(mktemp -d)" || return 1
+  tree="$(
+    export GIT_INDEX_FILE="$tmp/index"
+    git read-tree HEAD &&
+      git rm -r -q --cached --ignore-unmatch -- "$private" >/dev/null &&
+      git write-tree
+  )"
+  rm -rf "$tmp"
+  [ -n "$tree" ] || return 1
+  [ -z "$(git ls-tree "$tree" -- "$private")" ] || return 1
+
+  if [ -n "$1" ] && [ "$(git rev-parse "$1^{tree}")" = "$tree" ]; then
+    echo "$1"
+    return
+  fi
+  # The source commit lets the next run, on any machine, see what origin is based on
+  printf 'Update\n\nSource: %s\n' "$(git rev-parse HEAD)" | git commit-tree "$tree" ${1:+-p "$1"}
+}
+
+# Whether nothing on origin (commit $1) is missing here and would be undone
+is_known() {
+  git merge-base --is-ancestor "$1" HEAD 2>/dev/null && return
+  source="$(git log -1 --format=%B "$1" | sed -n 's/^Source: //p' | tail -n 1)"
+  [ -n "$source" ] && git merge-base --is-ancestor "$source" HEAD 2>/dev/null && return
+  # Brought over with `git cherry-pick -x`, which notes the original commit
+  [ -n "$(git log -1 --format=%h --fixed-strings --grep="cherry picked from commit $1" HEAD)" ]
+}
+
+push_origin() {
+  heads="$(git ls-remote --heads origin "refs/heads/$branch")" || return 1
+  tip=""
+  if [ -n "$heads" ]; then
+    git fetch -q origin "$branch" || return 1
+    tip="$(git rev-parse FETCH_HEAD)"
+    is_known "$tip" || {
+      for base in $(git rev-list --first-parent "$tip"); do
+        is_known "$base" && break
+      done
+      echo "origin has changes that are not here. If they come from ${0##*/} on another machine:" >&2
+      echo "  git pull home $branch" >&2
+      echo "If they were made on origin itself:" >&2
+      echo "  git cherry-pick -x $base..$tip" >&2
+      return 1
+    }
+  fi
+
+  new="$(snapshot "$tip")" && [ -n "$new" ] || return 1
+  [ "$new" = "$tip" ] && echo "origin is up to date" && return
+  # --no-verify: the pre-push hook guards against content/, which snapshot() has
+  # already ruled out. Never forced: a rejected push means origin has moved on.
+  git push -q --no-verify origin "$new:refs/heads/$branch" || return 1
+  echo "✓ Pushed to origin (without $private/)"
+}
+
+commit_all || die "Could not commit."
+
+failed=""
+if git push -q home "$branch"; then
+  echo "✓ Pushed to home (with $private/)"
+else
+  failed="home"
 fi
-cd "$THESIAH_REPO" || exit 1
+push_origin || failed="${failed:+$failed and }origin"
 
-# Verify this is the correct git repository
-if ! git rev-parse --git-dir >/dev/null 2>&1; then
-  echo "Error: Not a git repository at $THESIAH_REPO"
-  exit 1
-fi
-
-# If no arguments, run auto workflow
-if [ -z "$1" ]; then
-  echo "Running auto workflow..."
-
-  # Step 0: Stage all changes first
-  echo "Step 0: Staging all changes..."
-  git add .
-
-  # Check if there are any changes to commit
-  if git diff --quiet && git diff --cached --quiet; then
-    echo "No changes to commit"
-    exit 0
-  fi
-
-  # Step 1: Unstage content/ from staging
-  echo "Step 1: Excluding content/ from staging..."
-  git reset content/ 2>/dev/null || true
-
-  # Check if there are changes to commit (excluding content/)
-  has_changes_without_content=false
-  if ! git diff --cached --quiet; then
-    has_changes_without_content=true
-  fi
-
-  # Check if content/ has changes
-  has_content_changes=false
-  if [ -d "content/" ]; then
-    # Check for untracked files in content/
-    if [ -n "$(git ls-files --others --exclude-standard content/ 2>/dev/null)" ]; then
-      has_content_changes=true
-    fi
-    # Check for modified tracked files in content/
-    if ! git diff --quiet content/ 2>/dev/null; then
-      has_content_changes=true
-    fi
-    # Check for staged changes in content/
-    if ! git diff --cached --quiet content/ 2>/dev/null; then
-      has_content_changes=true
-    fi
-  fi
-
-  # Step 2: Commit without content/ if there are changes
-  if [ "$has_changes_without_content" = true ]; then
-    echo "Step 2: Committing changes (without content/)..."
-    git commit -m "Update (without content/)" || exit 1
-
-    # Step 3: Push to origin (without content/)
-    echo "Step 3: Pushing to origin (without content/)..."
-    # Temporarily disable pre-push hook since we already excluded content/
-    hook_disabled=false
-    if [ -f .git/hooks/pre-push ]; then
-      mv .git/hooks/pre-push .git/hooks/pre-push.disabled
-      hook_disabled=true
-    fi
-    # Try normal push first
-    if git push origin master 2>/dev/null; then
-      # Push succeeded
-      :
-    else
-      # Push failed, try force push (origin may have diverged)
-      echo "Warning: Origin has diverged, using force push..."
-      git push origin master --force || {
-        # Restore hook if push failed
-        if [ "$hook_disabled" = true ] && [ -f .git/hooks/pre-push.disabled ]; then
-          mv .git/hooks/pre-push.disabled .git/hooks/pre-push
-        fi
-        exit 1
-      }
-    fi
-    # Restore hook after successful push
-    if [ "$hook_disabled" = true ] && [ -f .git/hooks/pre-push.disabled ]; then
-      mv .git/hooks/pre-push.disabled .git/hooks/pre-push
-    fi
-    echo "✓ Pushed to origin (without content/)"
-  else
-    echo "No changes to commit (excluding content/)"
-  fi
-
-  # Step 4: Add and commit content/ if there are changes
-  if [ "$has_content_changes" = true ]; then
-    echo "Step 4: Adding content/..."
-    git add content/
-
-    echo "Step 5: Committing content/..."
-    git commit -m "Update content/" || exit 1
-
-    # Step 6: Push to home (with content/)"
-    echo "Step 6: Pushing to home (with content/)..."
-    git push home master || exit 1
-    echo "✓ Pushed to home (with content/)"
-  else
-    echo "No content/ changes to commit"
-  fi
-
-  echo "Auto workflow completed!"
-  exit 0
-fi
-
-# If arguments provided, show usage
-echo "Usage: ppts"
-echo "  Run without arguments to execute auto workflow"
-exit 1
+[ -z "$failed" ] || die "Not pushed to $failed. Everything is committed, run ${0##*/} again to retry."
