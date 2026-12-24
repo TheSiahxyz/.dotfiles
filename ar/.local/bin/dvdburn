@@ -1,46 +1,66 @@
 #!/bin/sh
 
-# Check if input file is provided
-if [ $# -eq 0 ]; then
-  echo "Usage: $0 input_video.mp4"
+# Convert a video to a DVD-Video disc and burn it.
+# Needs dvdauthor and mkisofs (packages: dvdauthor cdrtools); xorriso burns.
+
+if [ $# -eq 0 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+  echo "Usage: ${0##*/} <video file> [device]"
+  echo "  device             : DVD burner (default: /dev/sr0)"
+  echo "  VIDEO_FORMAT=PAL   : make a PAL disc instead of NTSC"
   exit 1
 fi
 
-# Check if input file exists
 input="$1"
-fn="${input%.*}"
-if [ ! -f "$input" ]; then
-  echo "Error: Input file '$input' not found."
-  exit 1
-fi
+device="${2:-/dev/sr0}"
+name=$(basename -- "$input")
+name="${name%.*}"
 
-# Set default VIDEO_FORMAT if not provided
-export VIDEO_FORMAT="${VIDEO_FORMAT:-NTSC}"
+[ -f "$input" ] || { echo "Error: Input file '$input' not found." >&2; exit 1; }
+case "$input" in /*) ;; *) input="./$input" ;; esac
 
-# Create temporary directory for DVD structure
-tmp_dir=$(mktemp -d)
-echo "Temporary directory created: $tmp_dir"
+missing=""
+for cmd in ffmpeg dvdauthor mkisofs xorriso; do
+  command -v "$cmd" >/dev/null 2>&1 || missing="$missing $cmd"
+done
+[ -z "$missing" ] || { echo "Error: not installed:$missing (try: sudo pacman -S dvdauthor cdrtools libisoburn)" >&2; exit 1; }
 
-# Convert MP4 to DVD-compatible MPEG-2 format
-echo "Converting $input to DVD-Video format ($VIDEO_FORMAT)..."
-format=$(printf '%s' "$VIDEO_FORMAT" | tr '[:upper:]' '[:lower:]')
-ffmpeg -i "$input" -target "$format-dvd" -aspect 16:9 "$tmp_dir/$fn.mpg"
+# dvdauthor reads this variable too
+VIDEO_FORMAT=$(printf '%s' "${VIDEO_FORMAT:-NTSC}" | tr '[:lower:]' '[:upper:]')
+export VIDEO_FORMAT
+case "$VIDEO_FORMAT" in
+NTSC) target=ntsc-dvd ;;
+PAL) target=pal-dvd ;;
+*) echo "Error: VIDEO_FORMAT must be NTSC or PAL." >&2; exit 1 ;;
+esac
 
-# Create DVD file structure
+# A full disc needs about 9 GB here, so stay out of /tmp, which is often in memory
+cache="${XDG_CACHE_HOME:-$HOME/.cache}"
+mkdir -p "$cache" && tmp=$(mktemp -d "$cache/dvdburn.XXXXXX") || exit 1
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+
+die() { echo "Error: $1" >&2; exit 1; }
+
+echo "Converting $1 to DVD-Video ($VIDEO_FORMAT)..."
+# Black bars are added where the picture is not 16:9, so it is not stretched
+ffmpeg -v error -stats -nostdin -i "$input" -map 0:V:0 -map '0:a:0?' \
+  -vf "scale=trunc(iw*sar/2)*2:ih,setsar=1,pad=max(iw\,ceil(ih*16/9/2)*2):max(ih\,ceil(iw*9/16/2)*2):-1:-1" \
+  -target "$target" -aspect 16:9 "$tmp/video.mpg" || die "conversion failed."
+
 echo "Creating DVD file structure..."
-dvdauthor -o "$tmp_dir/dvd" -t "$tmp_dir/$fn.mpg"
-dvdauthor -o "$tmp_dir/dvd" -T
+dvdauthor -o "$tmp/dvd" -t "$tmp/video.mpg" && dvdauthor -o "$tmp/dvd" -T || die "dvdauthor failed."
+rm -f "$tmp/video.mpg"
 
-# Create ISO image from DVD structure
 echo "Creating ISO image..."
-mkisofs -dvd-video -o "$tmp_dir/$fn.iso" "$tmp_dir/dvd/"
+mkisofs -quiet -dvd-video -V DVD_VIDEO -o "$tmp/dvd.iso" "$tmp/dvd" || die "mkisofs failed."
+rm -rf "$tmp/dvd"
 
-# Burn ISO image to DVD
 echo "Burning DVD..."
-wodim -v dev=/dev/sr0 speed=8 -eject "$tmp_dir/$fn.iso"
-
-# Cleanup
-echo "Cleaning up..."
-rm -rf "$tmp_dir"
-
+if ! xorriso -as cdrecord -v dev="$device" speed=8 -eject "$tmp/dvd.iso"; then
+  # Keep the image: converting again takes long
+  iso="$name.iso"
+  [ -e "$iso" ] && iso="$name-$(date +%Y%m%d-%H%M%S).iso"
+  mv "$tmp/dvd.iso" "./$iso" && echo "The image was kept: $PWD/$iso" >&2
+  die "burning failed."
+fi
 echo "Done!"
