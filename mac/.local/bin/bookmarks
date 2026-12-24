@@ -36,8 +36,8 @@ addurls() {
 
   printf 'Enter a description of the url: ' >&2
   read -r description || exit 1
-  [ -z "$description" ] && echo "https://$url" >>~/.local/share/thesiah/snippets
-  [ -n "$description" ] && echo "$description https://$url" >>~/.local/share/thesiah/snippets
+  [ -z "$description" ] && echo "https://$url" >>~/.local/share/thesiah/urls
+  [ -n "$description" ] && echo "$description https://$url" >>~/.local/share/thesiah/urls
 }
 
 opentool() {

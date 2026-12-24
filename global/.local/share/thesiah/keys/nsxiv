@@ -9,8 +9,17 @@ nsxiv is the image viewer.
     -/+ - Zoom out/in
     Enter - Toggle thumbnail mode
     f - Fullscreen
-    n/p - Previous/next image in list/directory
+    n/p - Next/previous image in list/directory
+    g/G - Go to first/last image
     r - Reload image if changed
     m - Mark/unmark image
-    w - Zoom to fit window
-    ctrl-x - Run external command (see ~/.config/nsxiv/exec/key-handler for options)
+    w - Zoom to 100%, but shrink large images to fit window
+    W - Zoom to fit window
+    e/E - Zoom to fit width/height
+    = - Zoom to 100%
+    </> - Rotate counter-clockwise/clockwise
+    |/_ - Flip horizontally/vertically
+    s - Toggle slideshow
+    b - Toggle status bar
+    q - Quit
+    ctrl-x - Run external command (ctrl-x h lists them, see ~/.config/nsxiv/exec/key-handler)

@@ -33,7 +33,7 @@ getmonitor() {
     /^[^ ]+ connected/ {
       name=$1
       if (match($0, /([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)/, a)) {
-        printf "%s %s %s+%s\n", name, a[1] "x" a[2], a[3], a[4]
+        printf "%s %s %s,%s\n", name, a[1] "x" a[2], a[3], a[4]
       }
     }
   '
@@ -160,8 +160,8 @@ webcamhidef() {
   ffmpeg \
     -display_hflip \
     -f v4l2 \
-    -i "$camera" \
     -video_size 1920x1080 \
+    -i "$camera" \
     "$recordings/webcam-$(date '+%y%m%d-%H%M-%S').mkv" &
   echo $! >/tmp/recordingpid
   updateicon "🎥"
@@ -172,8 +172,8 @@ webcam() {
   ffmpeg \
     -display_hflip \
     -f v4l2 \
-    -i "$camera" \
     -video_size 640x480 \
+    -i "$camera" \
     "$recordings/webcam-$(date '+%y%m%d-%H%M-%S').mkv" &
   echo $! >/tmp/recordingpid
   updateicon "🎥"
@@ -219,5 +219,5 @@ case "$1" in
 -ss | --screencast-selected | "screencast selected") screencastselected ;;
 -v | --video | video) video ;;
 -vs | --video-selected | "video selected") videoselected ;;
-*) ([ -f /tmp/recordingpid ] && asktoend && exit) || askrecording ;;
+*) if [ -f /tmp/recordingpid ]; then asktoend; else askrecording; fi ;;
 esac

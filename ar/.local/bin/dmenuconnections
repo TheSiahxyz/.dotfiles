@@ -27,7 +27,7 @@ bluetooth)
   [ -z "$(pgrep blueman)" ] && blueman-applet &
   case "$(printf 'connect\ndisable\nmanage\nnew' | dmenu -i -p 'bluetooth:')" in
   connect) btmenu ;;
-  disable) sudo rkill block bluetooth ;;
+  disable) sudo rfkill block bluetooth ;;
   manage | new) $TERMINAL bluetoothctl ;;
   esac
   ;;

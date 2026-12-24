@@ -78,7 +78,7 @@ fi
 
 prepdir="${prepdir:-$cache/$file}"
 outfile="${outfile:-$file.mp4}"
-prepfile="$prepdir/$file.prep"
+prepfile="$prepdir/${file##*/}.prep"
 
 [ -n "${verbose+x}" ] && echo "Preparing images... May take a while depending on the number of files."
 mkdir -p "$prepdir"
@@ -94,16 +94,16 @@ mkdir -p "$prepdir"
     # Get the filename/text content from the rest.
     content="${x#*	}"
     base="$(basename "$content")"
-    base="${base%.*}.jpg"
+    base="$(printf '%s' "${base%.*}.jpg" | tr -d "'")" # quotes break the concat list
 
     if [ -f "$content" ]; then
       # If images have already been made in a previous run, do not recreate
       # them unless -r was given.
       { [ ! -f "$prepdir/$base" ] || [ -n "${redo+x}" ]; } &&
-        magick -size "${res:-1920x1080}" canvas:"${bgc:-black}" -gravity center "$content" -resize 1920x1080 -composite "$prepdir/$base"
+        magick -size "${res:-1920x1080}" canvas:"${bgc:-black}" -gravity center "$content" -resize "${res:-1920x1080}" -composite "$prepdir/$base"
     else
       { [ ! -f "$prepdir/$base" ] || [ -n "${redo+x}" ]; } &&
-        magick -size "${res:-1920x1080}" -background "${bgc:-black}" -fill "${fgc:-white}" -font "${font:-Sans}" -pointsize "${ppt:-150}" -gravity center label:"$content" "$prepdir/$base"
+        magick -size "${res:-1920x1080}" -background "${bgc:-black}" -fill "${fgc:-white}" -font "${font:-$(fc-match -f '%{file}' sans)}" -pointsize "${ppt:-150}" -gravity center label:"$content" "$prepdir/$base"
     fi
 
     # If the first line, do not write yet.
@@ -116,15 +116,15 @@ duration $duration"
     prevseconds="$(date '+%s' -d "$prevtime")"
   done <"$file"
   # Do last file which must be given twice as follows
-  endtime="$((totseconds - seconds))"
+  [ -n "${audio+x}" ] && endtime="$((totseconds - seconds))"
   echo "file '$base'
 duration ${endtime:-5}
 file '$base'"
 } >"$prepfile"
 if [ -n "${audio+x}" ]; then
-  ffmpeg -hide_banner -y -f concat -safe 0 -i "$prepfile" -i "$audio" -c:a aac -vsync vfr -c:v libx264 -pix_fmt yuv420p "$outfile"
+  ffmpeg -hide_banner -y -f concat -safe 0 -i "$prepfile" -i "$audio" -c:a aac -fps_mode vfr -c:v libx264 -pix_fmt yuv420p "$outfile"
 else
-  ffmpeg -hide_banner -y -f concat -safe 0 -i "$prepfile" -vsync vfr -c:v libx264 -pix_fmt yuv420p "$outfile"
+  ffmpeg -hide_banner -y -f concat -safe 0 -i "$prepfile" -fps_mode vfr -c:v libx264 -pix_fmt yuv420p "$outfile"
 fi
 
 # Might also try:

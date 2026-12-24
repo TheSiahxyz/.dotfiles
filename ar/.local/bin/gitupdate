@@ -71,7 +71,8 @@ if [ -n "$changes" ] && [ "$unpushed" -eq 0 ]; then
   fi
   message="${1:-$default}"
 else
-  message=$(git cherry -v 2>/dev/null | awk '{$1=$2=""; print $0}' | sed 's/^ *//' | tail -n 1)
+  message="${1:-}"
+  [ -n "$message" ] || message=$(git cherry -v 2>/dev/null | awk '{$1=$2=""; print $0}' | sed 's/^ *//' | tail -n 1)
   [ -n "$message" ] || message=$(git log -1 --format=%s)
 fi
 
@@ -118,7 +119,7 @@ fi
 # Return to the original directory
 cd - >/dev/null
 
-command -v dwmblocks >/dev/null 2>&1 && pkill -RTMIN+21 "${STATUSBAR:-dwmblocks}"
+command -v dwmblocks >/dev/null 2>&1 && pkill -RTMIN+21 "${STATUSBAR:-dwmblocks}" || true
 
 # Non-zero exit if any remote rejected the push
 [ -z "$failed" ]

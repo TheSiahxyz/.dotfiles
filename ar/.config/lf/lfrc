@@ -1,7 +1,6 @@
 ### --- Basic Settings --- ###
 set autoquit true
 set cleaner '~/.config/lf/cleaner'
-set dircache false
 set dircounts true
 set dirfirst true
 set dirpreviews false

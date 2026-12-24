@@ -1,8 +1,17 @@
 #!/bin/sh
 
+# The secret goes in an untracked file that taskrc includes, never in taskrc itself (public repo)
+syncrc="$HOME/.local/share/task/sync.rc"
+write_secret() {
+  secret="$(pass show server/task_secret)" && [ -n "$secret" ] || return 1
+  mkdir -p "${syncrc%/*}"
+  (umask 077 && printf 'sync.encryption_secret=%s\n' "$secret" >"$syncrc")
+}
+[ -s "$syncrc" ] || write_secret || exit 1
+
 if [ "$(task _get tw.syncneeded)" -eq 1 ]; then
   if ! task sync 2>/dev/null; then
-    task config sync.encryption_secret "$(pass show server/task_secret)"
+    write_secret || exit 1
     task config sync.gcp.bucket "task.thesiah.xyz"
     task config sync.gcp.credential_path "${XDG_DATA_HOME:-${HOME}/.local/share}/task/task-sync-server.json"
 

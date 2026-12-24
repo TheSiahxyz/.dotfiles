@@ -19,7 +19,7 @@ all_repos() {
 
 select_repo() { dmenu -p "Select a repository >" -l 10; }
 
-user="${TheSiahxyz:-$1}"
+user="${1:-TheSiahxyz}"
 url="https://github.com/${user}/"
 
 clone_repo "$(all_repos | select_repo)"

@@ -41,12 +41,12 @@ is_stale() {
 case $BLOCK_BUTTON in
 1) setsid -f "$TERMINAL" -n htop -e htop ;;
 2)
-  [ "$SHOW_CPU" = 1 ] && notify-send "🖥 CPU hogs" "$(ps axch -o cmd,%cpu | awk '{cmd[$1]+=$2} END {for (i in cmd) print i, cmd[i]}' | sort -nrk2 | head)\\n(100% per core)"
-  [ "$SHOW_MEMORY" = 1 ] && notify-send "🐏 Memory hogs" "$(ps axch -o cmd,%mem | awk '{cmd[$1]+=$2} END {for (i in cmd) print i, cmd[i]}' | sort -nrk2 | head)"
+  [ "$SHOW_CPU" = 1 ] && notify-send "🖥 CPU hogs" "$(ps axch -o cmd,%cpu | awk '{p=$NF; $NF=""; sub(/ +$/,""); gsub(/ /,"_"); cmd[$0]+=p} END {for (i in cmd) print i, cmd[i]}' | sort -nrk2 | head)\\n(100% per core)"
+  [ "$SHOW_MEMORY" = 1 ] && notify-send "🐏 Memory hogs" "$(ps axch -o cmd,%mem | awk '{p=$NF; $NF=""; sub(/ +$/,""); gsub(/ /,"_"); cmd[$0]+=p} END {for (i in cmd) print i, cmd[i]}' | sort -nrk2 | head)"
   [ "$SHOW_DISK" = 1 ] && notify-send "💽 Disk space" "$(df -h --output=target,used,size)"
   ;;
-3) notify-send "🖥 System module" "\- Left click: show hogs & disk info
-- Middle click: open htop" ;;
+3) notify-send "🖥 System module" "\- Left click: open htop
+- Middle click: show hogs & disk info" ;;
 6) setsid -f "$TERMINAL" -e "$EDITOR" "$0" ;;
 esac
 

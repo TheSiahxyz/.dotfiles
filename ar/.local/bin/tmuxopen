@@ -27,9 +27,6 @@ wrapper() {
     tmp_files="/tmp/search-files-$$"
     tmp_content_query="/tmp/search-content-query-$$"
 
-    # Cleanup on exit
-    trap "rm -f $tmp_files $tmp_content_query" EXIT
-
     rg_fixed_bind="ctrl-g:transform-query(
       echo {q} > $tmp_content_query;
       echo {q}
@@ -99,7 +96,7 @@ wrapper() {
     file_indices="$*"
     nvim_cmd="nvim"
     for index in $file_indices; do
-      file=$(echo "$files" | awk -v idx="$index" '{print $idx}')
+      file=$(echo "$files" | sed -n "${index}p")
       line=$(echo "$lines" | awk -v idx="$index" '{print $idx}')
       nvim_cmd="$nvim_cmd +$line $file"
     done
@@ -122,6 +119,8 @@ wrapper() {
     esac
   done
 
+  # Set here, not in get_fzf_output: its subshell would delete the query too early
+  trap 'rm -f "/tmp/search-files-$$" "/tmp/search-content-query-$$"' EXIT
   raw_output=$(get_fzf_output)
   set_nvim_search_variable "$raw_output"
 
@@ -142,7 +141,8 @@ wrapper() {
     file=$(echo "$selection" | awk -F: '{print $1}')
     line=$(echo "$selection" | awk -F: '{print $2}')
     if [ -f "$file" ]; then
-      files="$files $file"
+      files="$files'$file'
+"
       lines="$lines $line"
       count=$((count + 1))
     else

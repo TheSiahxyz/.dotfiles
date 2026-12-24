@@ -60,6 +60,7 @@ list_oldfiles() {
     ;;
   *)
     # Open the most recent file
+    IFS=$(printf '\n\b')
     for file in $oldfiles; do
       if [ -f "$file" ]; then
         openfiles "$file"

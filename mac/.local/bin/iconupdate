@@ -1,24 +1,36 @@
 #!/bin/bash
 
-icons="${XDG_DOTFILES_DIR:-$HOME/.dotfiles}/global/.local/share/thesiah/chars/icons"
-tmpfile="$(mktemp)"
+# Regenerate the Font Awesome list used by dmenuunicode.
+# Usage: iconupdate [version]   (default: installed font version, else latest)
 
-curl -sSL -o "$tmpfile" "https://raw.githubusercontent.com/FortAwesome/Font-Awesome/master/metadata/icons.json" || exit 1
+icons="${XDG_DOTFILES_DIR:-$HOME/.dotfiles}/global/.local/share/thesiah/chars/font-awesome"
 
-vs16="$(printf '\xEF\xB8\x8F')"
+# Icons newer than the installed font would only show up as empty boxes.
+version="$1"
+[ -z "$version" ] && command -v pacman >/dev/null &&
+  version="$(pacman -Q ttf-font-awesome 2>/dev/null | sed 's/^[^ ]* //;s/^[0-9]*://;s/-[^-]*$//')"
+version="${version:-HEAD}"
 
-while read -r hex name; do
-  hex_uc=$(printf '%s' "$hex" | tr '[:lower:]' '[:upper:]')
-  if [ ${#hex_uc} -le 4 ]; then
-    unicode="\\u$hex_uc"
-  else
-    unicode="\\U$(printf '%08X' "0x$hex_uc")"
-  fi
-  printf "%b  %s; %s\n" "$unicode" "$name" "$hex"
-done < <(
-  jq -r 'to_entries[] | select(.value.unicode) | .value.unicode + " " + .key' "$tmpfile"
-) |
-  sed "s/$vs16//g" >"$icons"
+json="$(mktemp)" || exit 1
+new="$(mktemp)" || exit 1
+trap 'rm -f "$json" "$new"' EXIT
 
-rm -f "$tmpfile"
-echo "Processing complete! icons saved to: $icons"
+curl -fsSL -o "$json" "https://raw.githubusercontent.com/FortAwesome/Font-Awesome/$version/metadata/icons.json" || {
+  echo "Failed to download Font Awesome $version" >&2
+  exit 1
+}
+
+# jq builds the characters itself, so this does not depend on bash's \u support
+# (missing in the bash 3.2 that macOS ships).
+jq -r 'def hex: ascii_downcase | explode | reduce .[] as $c (0; . * 16 + (if $c > 96 then $c - 87 else $c - 48 end));
+  to_entries[] | select(.value.unicode) | "\([.value.unicode | hex] | implode)  \(.key); \(.value.unicode)"' "$json" >"$new"
+
+# Never replace a good list with an empty one.
+[ -s "$new" ] || {
+  echo "No icons parsed, keeping $icons" >&2
+  exit 1
+}
+
+mkdir -p "$(dirname "$icons")"
+cat "$new" >"$icons"
+echo "Processing complete! Font Awesome $version saved to: $icons"

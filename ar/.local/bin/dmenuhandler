@@ -7,17 +7,19 @@ url="${1:-$(true | dmenu -p "Paste URL or file path")}"
 
 tmpfile="/tmp/$(echo "$url" | sed "s/.*\///;s/%20/ /g")"
 
+fetch() { if [ -f "$url" ]; then tmpfile=$url; else curl -sL -o "$tmpfile" "$url"; fi; }
+
 case "$(printf "copy url\nnsxiv\nsetbg\nPDF\nbrowser\nlynx\nvim\nmpv\nmpv loop\nmpv float\nqueue download\nqueue yt-dlp\nqueue yt-dlp audio" | dmenu -i -p "Open it with?")" in
 "copy url") echo "$url" | xclip -selection clipboard ;;
 mpv) setsid -f mpv -quiet "$url" >/dev/null 2>&1 ;;
 "mpv loop") setsid -f mpv -quiet --loop "$url" >/dev/null 2>&1 ;;
 "mpv float") setsid -f "$TERMINAL" -e mpv --geometry=+0-0 --autofit=30% --title="mpvfloat" "$url" >/dev/null 2>&1 ;;
-"queue yt-dlp") qndl "$url" >/dev/null 2>&1 ;;
-"queue yt-dlp audio") qndl "$url" 'yt-dlp -o "%(title)s.%(ext)s" -f bestaudio --embed-metadata --restrict-filenames' ;;
-"queue download") qndl "$url" "curl -LO" >/dev/null 2>&1 ;;
-PDF) curl -sL -o "$tmpfile" "$url" && zathura "$tmpfile" >/dev/null 2>&1 ;;
-nsxiv) curl -sL -o "$tmpfile" "$url" && nsxiv -a "$tmpfile" >/dev/null 2>&1 ;;
-vim) curl -sL -o "$tmpfile" "$url" && setsid -f "$TERMINAL" -e "$EDITOR" "$tmpfile" >/dev/null 2>&1 ;;
+"queue yt-dlp") qndl -v "$url" >/dev/null 2>&1 ;;
+"queue yt-dlp audio") qndl -m "$url" >/dev/null 2>&1 ;;
+"queue download") cd "${XDG_DOWNLOAD_DIR:-${HOME}/Downloads}" && tsp curl -fLO "$url" >/dev/null 2>&1 ;;
+PDF) fetch && zathura "$tmpfile" >/dev/null 2>&1 ;;
+nsxiv) fetch && nsxiv -a "$tmpfile" >/dev/null 2>&1 ;;
+vim) fetch && setsid -f "$TERMINAL" -e "$EDITOR" "$tmpfile" >/dev/null 2>&1 ;;
 setbg)
   curl -L -o "${XDG_CACHE_HOME:-$HOME/.cache}/pic" "$url"
   xwallpaper --zoom "${XDG_CACHE_HOME:-$HOME/.cache}/pic" >/dev/null 2>&1

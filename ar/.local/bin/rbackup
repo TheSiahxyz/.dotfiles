@@ -81,8 +81,9 @@ mount_luks() {
 # Using a loop over space-separated strings instead of an array
 sync_files() {
   # top-level targets go directly under the backup path
+  # (repos/.dotfiles and repos/suckless come from the second loop: keep them)
   for source in "$git_path" "$pass_path"; do
-    rsync -vrazPlu --exclude=".music.txt" --delete "$source" "$backup_path/" >/dev/null 2>&1 || {
+    rsync -vrazPlu --exclude=".music.txt" --exclude="/repos/.dotfiles" --exclude="/repos/suckless" --delete "$source" "$backup_path/" >/dev/null 2>&1 || {
       echo "Failed to sync $(basename "$source")"
     }
   done
@@ -173,7 +174,12 @@ sync_nextcloud() {
   parent="$(dirname "$backup_path")"
   tmpdir="$(mktemp -d)"
   cd "$tmpdir" || return 1
-  tar -C "$parent" -zcf "$base".tar.gz "$base" >/dev/null 2>&1
+  # exported_keys stays on the local backup drive only: this archive is not encrypted
+  tar -C "$parent" --exclude="$base/exported_keys" -zcf "$base".tar.gz "$base" >/dev/null 2>&1 || [ $? -eq 1 ] || {
+    # 1 only means a file changed while reading; anything else is a broken archive
+    rm -r "$tmpdir"
+    return 1
+  }
   rsync -vrazPlu --delete "$tmpdir/$base".tar.gz "$THESIAH_SERVER:/var/www/nextcloud/data/si@thesiah.xyz/files/backup/" >/dev/null 2>&1
   ssh "$THESIAH_SERVER" "chown -R www-data:www-data /var/www/nextcloud/data/si@thesiah.xyz/files/backup" >/dev/null 2>&1
   ssh "$THESIAH_SERVER" "cd /var/www/nextcloud && sudo -u www-data ./occ files:scan --path="/si@thesiah.xyz/files"" >/dev/null 2>&1

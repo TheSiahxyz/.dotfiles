@@ -20,8 +20,12 @@ if [ -n "$selected_key_name" ]; then
   selected_key_path=$(awk -v name="$selected_key_name" '$0 == name { getline; print }' "$temp_private_keys_list")
 
   if [ -n "$selected_key_path" ]; then
-    export SSH_ASKPASS="$HOME/.local/bin/demupass"
-    setsid ssh-add "$selected_key_path" </dev/null
+    export SSH_ASKPASS="$HOME/.local/bin/dmenupass"
+    setsid ssh-add "$selected_key_path" </dev/null || {
+      rm -f "$temp_private_keys_list"
+      notify-send "❌ Failed to add SSH key:" "$selected_key_name"
+      exit 1
+    }
     ln -sf "$selected_key_path" "$HOME/.ssh/$(basename "$selected_key_path")"
     ln -sf "${selected_key_path}.pub" "$HOME/.ssh/$(basename "$selected_key_path").pub"
     notify-send "🔑 SSH key added:" "$selected_key_name"

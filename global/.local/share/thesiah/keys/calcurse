@@ -7,4 +7,15 @@
 calcurse is the calendar and schedule manager.
     tab - Switch from calendar to todo to appointments
     h/j/k/l - Move left/down/up/right
+    a/d/e - Add/delete/edit item
+    v - View item
+    n/> - Edit/view note
+    t/T - Next/previous day
+    w/W - Next/previous week
+    m/M - Next/previous month
+    y/Y - Next/previous year
+    ctrl-g - Go to today
+    s - Save
+    ? - Help
+    q - Quit
     Most other bindings are listed in the program.

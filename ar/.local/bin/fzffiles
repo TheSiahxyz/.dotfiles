@@ -72,6 +72,7 @@ files=$(fzf \
     staged=substr(\$0,1,1);
     unstaged=substr(\$0,2,1);
     file=substr(\$0,4);
+    sub(/^.* -> /, \"\", file); gsub(/^\"|\"\$/, \"\", file);
     gsub(/^ +/, \"\", file);
     if (file == \"\") next;
     if (staged == \"?\" && unstaged == \"?\") icon=\"📄\";

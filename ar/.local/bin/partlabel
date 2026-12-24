@@ -7,7 +7,6 @@ label_fat() { sudo fatlabel "$1" "$2"; }
 label_ntfs() { sudo ntfslabel --force --quiet "$1" "$2"; }
 label_btrfs() { sudo btrfs filesystem label "$1" "$2"; }
 label_luks() { sudo cryptsetup config "$1" --label "$2"; }
-label_parted() { sudo parted "$1" name "$2" "$3"; }
 print_label() { sudo lsblk -o NAME,LABEL; }
 
 getfs() {
@@ -33,7 +32,7 @@ getfs() {
 }
 
 echo "Partition Labeling Script"
-for cmd in blkid e2label fatlabel ntfslabel btrfs parted lsblk cryptsetup; do
+for cmd in blkid e2label fatlabel ntfslabel btrfs lsblk cryptsetup; do
   if ! command_exists "$cmd"; then
     echo "Error: $cmd is not installed or not in PATH."
     echo "Installing necessary package for $cmd..."
@@ -52,9 +51,6 @@ for cmd in blkid e2label fatlabel ntfslabel btrfs parted lsblk cryptsetup; do
       ;;
     btrfs)
       sudo pacman -S --noconfirm btrfs-progs
-      ;;
-    parted)
-      sudo pacman -S --noconfirm parted
       ;;
     cryptsetup)
       sudo pacman -S --noconfirm cryptsetup
@@ -77,13 +73,15 @@ btrfs) label_btrfs "$partition" "$label" ;;
 crypto_LUKS)
   echo "Labeling LUKS partition using cryptsetup."
   label_luks "$partition" "$label"
-  getfs
   ;;
 *)
-  echo "File system type $fs_type is not directly supported by this script. Attempting to label with parted."
-  label_parted "$partition" "$label"
+  echo "File system type $fs_type is not supported by this script."
+  exit 1
   ;;
-esac
+esac || {
+  echo "Labeling failed." >&2
+  exit 1
+}
 
 echo "Partition labeled successfully. Verifying..."
 print_label

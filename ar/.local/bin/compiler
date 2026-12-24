@@ -40,11 +40,11 @@ cob) cobc -x -o "$base" "$file" && "$base" ;;
 config.h) make && sudo make install ;;
 cpp) g++ "$file" -o "$base" && "$base" ;;
 cs) mcs "$file" && mono "$base".exe ;;
-docx | *\.doc)
+docx | doc)
   Ifinstalled libreoffice && lowriter --convert-to pdf "$file" && exit
   Ifinstalled pandoc && pandoccmd "$file" "$base" && exit
   ;;
-dot | *\.gv) dot -Tsvg "$file" | convert svg:- "$base".eps ;;
+dot | gv) dot -Tsvg "$file" | convert svg:- "$base".eps ;;
 h) compilec ;;
 html) refreshbrowser ;;
 fnl) fennel --compile "$file" >"$base".lua ;;
@@ -63,8 +63,8 @@ md)
   ;;
 me) groff -Gktes -b -w w -me -T ps "$file" | ps2pdf - >"$base".pdf ;;
 mm) groff -Gktes -b -w w -mm -mpic -T ps "$file" | ps2pdf - >"$base".pdf ;;
-mom) pdfroff -pktes -b -wall -mom -mpdfmark "$file" >"$base".pdf ;;
-ms | *\.groff) preconv "$file" | groff -Tpdf -ktesp -G -ms >"$base".pdf ;;
+mom) pdfmom -ktes "$file" >"$base".pdf ;;
+ms | groff) preconv "$file" | groff -Tpdf -ktesp -G -ms >"$base".pdf ;;
 org) Ifinstalled pandoc && pandocorg "$file" "$base" && exit ;;
 present) groff -p -e -t -mm -mpresent "$file" | presentps -l | ps2pdf - >"$base".pdf ;;
 ps) ps2pdf "$file" ;;

@@ -280,7 +280,7 @@ Re-run with --normalize to upscale smaller clips to ${target_w}x${target_h}
       printf '%s: re-encoding %s -> %sx%s\n' "$prog" "$video" "$target_w" "$target_h" >&2
       full_path="$remux_dir/$(printf '%03d' "$n").mkv"
       ffmpeg -hide_banner -v error -i "$video" \
-        -map 0:v:0 -map 0:a:0 \
+        -map 0:v:0 -map '0:a:0?' \
         -vf "scale=${target_w}:${target_h}:flags=lanczos,setsar=1" \
         -c:v "$encoder" -crf "$NORMALIZE_CRF" -preset slow -pix_fmt "$ref_pixfmt" \
         -c:a copy "$full_path"

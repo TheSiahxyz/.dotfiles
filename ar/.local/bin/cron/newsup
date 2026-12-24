@@ -11,7 +11,11 @@ flock -n 9 || exit
 
 /usr/bin/notify-send "📰 Updating RSS feeds..."
 
-pgrep -x newsboat && /usr/bin/xdotool key --window "$(/usr/bin/xdotool search --name "^newsboat$")" R && exit
+if pgrep -x newsboat >/dev/null; then
+  win=$(/usr/bin/xdotool search --name "^newsboat$" | head -n 1)
+  [ -n "$win" ] && /usr/bin/xdotool key --window "$win" R
+  exit
+fi
 
 echo "📰$(/usr/bin/newsboat -x print-unread | awk '{print $1}')🔃" >/tmp/newsupdate
 pkill -RTMIN+22 "${STATUSBAR:-dwmblocks}"
@@ -23,9 +27,11 @@ pkill -RTMIN+22 "${STATUSBAR:-dwmblocks}"
 # count. cleanup-on-quit only fires on a graceful `q` quit, so we replicate it
 # here non-interactively: any rss_feed.rssurl not present in urls is an orphan.
 # Safe to write directly — newsboat isn't running in this branch (it exits at
-# the xdotool line above) and `-x reload` has already released the cache lock.
+# the xdotool block above) and `-x reload` has already released the cache lock.
 nb_db="${XDG_DATA_HOME:-${HOME}/.local/share}/newsboat/cache.db"
 nb_urls="${XDG_CONFIG_HOME:-${HOME}/.config}/newsboat/urls"
+# without a readable urls file every feed would look like an orphan
+[ -s "$nb_urls" ] || { rm -f /tmp/newsupdate; pkill -RTMIN+22 "${STATUSBAR:-dwmblocks}"; exit 1; }
 awk '!/^[[:space:]]*#/ && ($1 ~ /^https?:/ || $1 ~ /^filter:/){print $1}' "$nb_urls" \
 	| sort -u >/tmp/newsup_urls.$$
 /usr/bin/sqlite3 "$nb_db" "SELECT rssurl FROM rss_feed;" | sort -u \

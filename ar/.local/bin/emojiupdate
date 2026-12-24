@@ -1,59 +1,47 @@
 #!/bin/sh
 
-# Define input and output files
+# Regenerate the emoji list used by dmenuunicode from Unicode's emoji-test.txt.
+
 url="https://unicode.org/Public/emoji/latest/emoji-test.txt"
-input_file="${XDG_DOTFILES_DIR:-${HOME}/.dotfiles}/global/.local/share/thesiah/chars/emoji_raw"
-temp_file="${XDG_DOTFILES_DIR:-${HOME}/.dotfiles}/global/.local/share/thesiah/chars/emoji_temp"
 output_file="${XDG_DOTFILES_DIR:-${HOME}/.dotfiles}/global/.local/share/thesiah/chars/emoji"
 
-# Create the directory for output files if it doesn't exist
-mkdir -p "$(dirname "$input_file")"
+raw="$(mktemp)" || exit 1
+new="$(mktemp)" || exit 1
+trap 'rm -f "$raw" "$new"' EXIT
 
-# Download the emoji file
+mkdir -p "$(dirname "$output_file")"
+
 echo "Downloading emoji-test.txt from Unicode..."
-if curl -o "$input_file" -L "$url"; then
-  echo "Download complete! File saved to: $input_file"
-else
-  echo "Failed to download emoji"
+curl -fsSL -o "$raw" "$url" || {
+  echo "Failed to download emoji" >&2
   exit 1
-fi
+}
 
 # VS16 (U+FE0F). Octal, not \x: POSIX printf has no hex escape, and dash turns
 # '\xEF\xB8\x8F' into three other characters, so the sed below matched nothing
 # and every VS16 survived into the list.
 vs16="$(printf '\357\270\217')"
 
+# Line format: "<codepoints> ; fully-qualified # <emoji> E<version> <name>".
+# Skin tone variants are skipped. Only the first "#" is a separator: the "#"
+# keycap has more of them.
 awk '
-    /^[[:space:]]*$/ || /^#/ { next }
-    !/(fully-qualified|component)/ { next }
-    /200D/ { next }
-    $2 ~ /1F3F[BCDEF]/ { next }
-    { print }
-' "$input_file" >"$temp_file"
-
-# Extract + strip VS16
-awk -F'#' '
+    /^#/ || !/; fully-qualified/ { next }
+    { codes = $0; sub(/;.*/, "", codes) }
+    codes ~ /1F3F[BCDEF]/ { next }
     {
-        if (NF >= 2) {
-            full_data = $2
-            gsub(/^[[:space:]]+|[[:space:]]+$/, "", full_data)
-
-            split(full_data, parts, " ")
-            emoji = parts[1]
-
-            description = ""
-            for (i = 3; i <= length(parts); i++) {
-                description = description parts[i] " "
-            }
-
-            gsub(/[[:space:]]+/, " ", description)
-            gsub(/^[[:space:]]+|[[:space:]]+$/, "", description)
-
-            print emoji, description
-        }
+        sub(/^[^#]*# /, "")
+        emoji = $1
+        sub(/^[^ ]+ E[0-9.]+ /, "")
+        print emoji, $0
     }
-' "$temp_file" |
-  sed "s/$vs16//g" >"$output_file"
+' "$raw" | sed "s/$vs16//g" >"$new"
 
-rm -rf "$input_file" "$temp_file"
+# Never replace a good list with an empty one.
+[ -s "$new" ] || {
+  echo "No emoji parsed, keeping $output_file" >&2
+  exit 1
+}
+
+cat "$new" >"$output_file"
 echo "Processing complete! File saved to: $output_file"

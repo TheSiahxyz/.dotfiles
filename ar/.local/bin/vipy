@@ -35,6 +35,8 @@ notebook='{
 
 [ -z "$1" ] && echo "Enter a file name!" && exit
 
+[ -e "$1.ipynb" ] && echo "$1.ipynb already exists." >&2 && exit 1
+
 # Write the JSON to a new .ipynb file
 echo "$notebook" >"$1.ipynb"
 

@@ -43,7 +43,7 @@ for task_id in $follow_up_tasks; do
   task_description=$(task _get "$task_id".description)
 
   # Ensure that follow-up tasks are only shown if they are not overdue
-  if [ "$task_due_epoch" -ge "$now" ]; then
+  if [ -z "$task_due_date" ] || [ "$task_due_epoch" -ge "$now" ]; then
     follow_up_list="$follow_up_list- $task_description\n"
     follow_up_count=$((follow_up_count + 1))
   fi

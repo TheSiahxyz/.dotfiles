@@ -27,7 +27,7 @@ case "$search_tool" in
   tool="$TERMINAL -e browse $site"
   ;;
 "YouTube")
-  tool="browse -y"
+  tool="browse youtube"
   ;;
 *)
   tool="browse"

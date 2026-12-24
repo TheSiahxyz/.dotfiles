@@ -14,12 +14,13 @@ dotfiles_icon="⚙"
 
 # Function to parse Git status and format symbols
 get_git_status_symbols() {
-  git status --porcelain | awk '
+  # no optional locks: this runs in the background and must not block git commands
+  git --no-optional-locks status --porcelain | awk '
     {
         if ($1 == "??") {
             changes["?"]++
-        } else if ($1 ~ /^[MADR]$/) {
-            changes[$1]++
+        } else if ($1 ~ /^[MADR]/) {
+            changes[substr($1, 1, 1)]++
         }
     }
     END {
@@ -107,8 +108,6 @@ dotfiles_result=$(check_single_repo_status "$dotfiles_repos" "$dotfiles_icon")
 dotfiles_status="${dotfiles_result%%|*}"
 dotfiles_changes="${dotfiles_result#*|}"
 
-[ -f /tmp/gitsync ] && rm -f /tmp/gitsync
-
 # Combine statuses
 output=""
 [ -n "$public_status" ] && output+="$public_status "
@@ -118,7 +117,7 @@ output=""
 
 # Trim trailing spaces and display output
 output="${output% }"
-[ -n "$output" ] && (cat /tmp/gitsync 2>/dev/null || echo "$output")
+[ -n "$output" ] && echo "$output"
 
 openrepos() {
   all_changed_repos="$public_changes"$'\n'"$private_changes"$'\n'"$suckless_changes"$'\n'"$dotfiles_changes"

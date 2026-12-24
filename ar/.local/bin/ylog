@@ -266,7 +266,7 @@ for f in $(cat "$FILES_TMP"); do
   fi
   [ "$EXCL_FIREFOX" -eq 1 ] && cmd="$cmd | grep -vi firefox"
 
-  if [ "$TARGET" = "all" ]; then
+  if [ "$TARGET" = "all" ] && [ -z "$DATE_FILTER" ]; then
     sh -c "$cmd | tail -n $LINE_LIMIT" >> "$RESULTS_TMP" 2>/dev/null && found=1
   else
     sh -c "$cmd" >> "$RESULTS_TMP" 2>/dev/null && found=1
@@ -452,10 +452,11 @@ if [ "$TARGET" != "all" ] && [ "$found" -eq 0 ]; then
 fi
 '
 
-# remote execution
+# remote execution (ssh joins the arguments, so quote them for the remote shell)
+shquote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 ssh "$HOST" \
-  EXCLUDES="$(printf '%s' "$EXCLUDES")" \
-  ADD_EXCLUDES="$(printf '%s' "$ADD_EXCLUDES")" \
+  EXCLUDES="$(shquote "$EXCLUDES")" \
+  ADD_EXCLUDES="$(shquote "$ADD_EXCLUDES")" \
   /bin/sh <<REMOTE_EOF
 $remote_sh
 REMOTE_EOF

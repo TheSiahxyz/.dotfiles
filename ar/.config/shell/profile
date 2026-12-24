@@ -135,8 +135,8 @@ export JUPYTER_PLATFORM_DIRS="1"
 export KODI_DATA="$XDG_DATA_HOME/kodi"
 
 ### --- LUA --- ###
-export LUA_PATH="$XDG_CONFIG_HOME/luarocks/lib/lua/5.1/?.lua;$LUA_PATH"
-export LUA_CPATH="$XDG_CONFIG_HOME/luarocks/lib/lua/5.1/?.so;$LUA_CPATH"
+export LUA_PATH="$XDG_CONFIG_HOME/luarocks/lib/lua/5.1/?.lua;${LUA_PATH:-;}" # an empty entry (;;) keeps the default search path
+export LUA_CPATH="$XDG_CONFIG_HOME/luarocks/lib/lua/5.1/?.so;${LUA_CPATH:-;}"
 
 ### --- LYNX --- ###
 export LYNX_CFG="$HOME/.config/lynx/lynx.cfg"
@@ -176,7 +176,7 @@ export NODE_REPL_HISTORY="$XDG_DATA_HOME/history/node_repl_history"
 export NOTMUCH_CONFIG="$XDG_CONFIG_HOME/notmuch/default/config"
 
 ### --- NPM --- ###
-export NPM_CONFIG_USERCONFIG="~/.config/npm/.npmrc"
+export NPM_CONFIG_USERCONFIG="$XDG_CONFIG_HOME/npm/.npmrc"
 # Only the global bin -- npm links package executables there itself. A recursive
 # find also drags in nested node_modules/*/bin, which shadowed /usr/bin: the
 # @openai/codex package ships a DotSlash stub named 'rg' that broke ripgrep.

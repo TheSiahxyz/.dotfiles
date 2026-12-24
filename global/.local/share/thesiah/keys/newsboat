@@ -9,16 +9,20 @@ newsboat is the RSS reader.
     l - Open entry
     h/q - Back/quit
     Q - Quit immediately
-    J/K - Previous/next feed
+    J/K - Next/previous feed
+    g/G - Go to top/bottom
+    d/u - Down/up page
     n - Next unread
     N - Previous unread
     a - Toggle article read/unread
     A - Mark all as read
     U - Show all URLs
+    D/x - Download/delete podcast (in podboat)
     ,a - Download a file via yt-dlp
     ,c - Clone a git repo
     ,d - Open dmenu handler
     ,e - Open newsboat config
+    ,g - Read commit diff in a pager
     ,l - Open link in lynx
     ,m - Play link in mpc
     ,M - Download a music file via taskspooler

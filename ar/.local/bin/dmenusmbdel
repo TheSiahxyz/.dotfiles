@@ -29,13 +29,14 @@ if [ -n "$dmenu_command" ]; then
   [ -z "$selected" ] && exit 0
 
   # Extract share name from the selected entry (before the spaces)
-  selected_share=$(echo "$selected" | awk '{print $1}')
+  selected_share=$(echo "$selected" | sed 's| */.*||')
 
   # Confirm with the user
   confirm=$(printf "Yes\nNo\n" | "$dmenu_command" -p "Disable sharing for $selected_share?")
   if [ "$confirm" = "Yes" ]; then
-    # Remove only the selected share block and its preceding empty line
-    sed -n -e "/^$/N;/^\n\[${selected_share}\]/,/^ *create mask = 0755$/!p" "$samba_conf" | sudo tee "$samba_conf" >/dev/null
+    # Remove only the selected share block, up to the next section
+    new_conf=$(awk -v s="[$selected_share]" '/^\[/ { skip = ($0 == s) } !skip' "$samba_conf") || exit 1
+    printf '%s\n' "$new_conf" | sudo tee "$samba_conf" >/dev/null
 
     # Restart Samba services
     case "$(basename "$(readlink -f /sbin/init)" | sed 's/-init//g')" in

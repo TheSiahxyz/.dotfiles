@@ -1,1 +1,9 @@
 *.ovpn
+
+# yazi plugins are installed by `ya pkg install` from package.toml; only local ones are tracked
+ar/.config/yazi/plugins/*
+!ar/.config/yazi/plugins/compress.yazi
+!ar/.config/yazi/plugins/folder-rules.yazi
+!ar/.config/yazi/plugins/office.yazi
+!ar/.config/yazi/plugins/parent-arrow.yazi
+!ar/.config/yazi/plugins/sudo-demo.yazi

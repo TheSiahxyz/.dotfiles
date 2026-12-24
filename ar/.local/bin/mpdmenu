@@ -90,8 +90,8 @@ case "$mode" in
   search_type=$(echo -e "artist\ntitle" | dmenu -i -p "Search by:" "${dmenu_args[@]}")
   case "$search_type" in
   "artist")
-    artist=$(d_artist)
-    album=$(d_album "$artist")
+    artist=$(d_artist) || exit
+    album=$(d_album "$artist") || exit
     mpc clear
     if [[ $album == "$all_name" ]]; then
       mpc find artist "$artist" | sort | mpc add

@@ -9,6 +9,7 @@
 🙂 slightly smiling face
 🙃 upside-down face
 🫠 melting face
+🫫 cracking face
 😉 winking face
 😊 smiling face with smiling eyes
 😇 smiling face with halo
@@ -198,6 +199,8 @@
 🫵 index pointing at the viewer
 👍 thumbs up
 👎 thumbs down
+🫹 leftwards thumb sign
+🫺 rightwards thumb sign
 ✊ raised fist
 👊 oncoming fist
 🤛 left-facing fist
@@ -674,6 +677,7 @@
 🦪 oyster
 🐌 snail
 🦋 butterfly
+🫌 monarch butterfly
 🐛 bug
 🐜 ant
 🐝 honeybee
@@ -745,6 +749,7 @@
 🌶 hot pepper
 🫑 bell pepper
 🥒 cucumber
+🫝 pickle
 🥬 leafy green
 🥦 broccoli
 🧄 garlic
@@ -965,6 +970,7 @@
 🚦 vertical traffic light
 🛑 stop sign
 🚧 construction
+🛙 lighthouse
 ⚓ anchor
 🛟 ring buoy
 ⛵ sailboat
@@ -1064,6 +1070,7 @@
 ☃ snowman
 ⛄ snowman without snow
 ☄ comet
+🪋 meteor
 🔥 fire
 💧 droplet
 🌊 water wave
@@ -1314,6 +1321,7 @@
 🖌 paintbrush
 🖍 crayon
 📝 memo
+🪌 eraser
 💼 briefcase
 📁 file folder
 📂 open file folder
@@ -1343,6 +1351,7 @@
 🔐 locked with key
 🔑 key
 🗝 old key
+🪍 net with handle
 🔨 hammer
 🪓 axe
 ⛏ pick
@@ -1751,7 +1760,7 @@
 🇬🇼 flag: Guinea-Bissau
 🇬🇾 flag: Guyana
 🇭🇰 flag: Hong Kong SAR China
-🇭🇲 flag: Heard & McDonald Islands
+🇭🇲 flag: Heard Island & McDonald Islands
 🇭🇳 flag: Honduras
 🇭🇷 flag: Croatia
 🇭🇹 flag: Haiti
@@ -1855,7 +1864,7 @@
 🇸🇩 flag: Sudan
 🇸🇪 flag: Sweden
 🇸🇬 flag: Singapore
-🇸🇭 flag: St. Helena
+🇸🇭 flag: St. Helena, Ascension & Tristan da Cunha
 🇸🇮 flag: Slovenia
 🇸🇯 flag: Svalbard & Jan Mayen
 🇸🇰 flag: Slovakia
@@ -1873,7 +1882,7 @@
 🇹🇦 flag: Tristan da Cunha
 🇹🇨 flag: Turks & Caicos Islands
 🇹🇩 flag: Chad
-🇹🇫 flag: French Southern Territories
+🇹🇫 flag: French Southern and Antarctic Lands
 🇹🇬 flag: Togo
 🇹🇭 flag: Thailand
 🇹🇯 flag: Tajikistan
@@ -1882,7 +1891,7 @@
 🇹🇲 flag: Turkmenistan
 🇹🇳 flag: Tunisia
 🇹🇴 flag: Tonga
-🇹🇷 flag: Turkey
+🇹🇷 flag: Türkiye
 🇹🇹 flag: Trinidad & Tobago
 🇹🇻 flag: Tuvalu
 🇹🇼 flag: Taiwan

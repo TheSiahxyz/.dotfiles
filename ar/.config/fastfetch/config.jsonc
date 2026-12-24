@@ -109,7 +109,7 @@
       "key": "│ ├ ",
       "keyColor": "blue",
       "type": "command",
-      "text": "pgrep dwmblocks &> /dev/null && echo dwmblocks || echo Quartz Compositor",
+      "text": "pgrep dwmblocks > /dev/null 2>&1 && echo dwmblocks || echo Quartz Compositor",
     },
     {
       "type": "terminal",

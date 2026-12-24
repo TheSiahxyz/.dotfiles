@@ -7,13 +7,17 @@
 zathura is the pdf/djvu reader.
     h/j/k/l - Move left/down/up/right in document
     d/u - Down/up a half page
-    gg - Top of document
+    g - Top of document
     G - Bottom of document
     f - Highlight URLS to follow
     J/K - Zoom out/in
     s - Zoom to fit width
-    a - Zoom to fit height
+    a - Zoom to best fit
     r - Reload document if changed
     R - Rotate document
     D - Toggle dual-page mode
+    i - Recolor (invert colors)
+    / - Search (n/N - Next/previous result)
+    tab - Show index
+    q - Quit
     p - Print document

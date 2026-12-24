@@ -169,6 +169,7 @@ main() {
 
   SRC_URL="$1"
   APP_NAME="${2:-$(basename "${SRC_URL}" | sed 's/[Ss]etup.*//;s/[Ii]nstall.*//;s/[._-]*$//;s/[^a-zA-Z0-9_-]/_/g' | tr '[:upper:]' '[:lower:]')}"
+  [ -n "${APP_NAME}" ] || _usage # e.g. setup.exe: pass a name as the second argument
 
   # Configure environment variables
   export LANG='en_US.UTF-8'

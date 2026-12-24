@@ -15,7 +15,7 @@
 getlink() {
   local url="$1"
   feeds="$(curl -s "$url" | grep -Ex '.*type=.*(rss|rdf|atom).*' | sed 's/ //g')"
-  url="$(echo $url | sed 's|^\(https://[^/]*/\).*|\1|')"
+  url="$(echo $url | sed -E 's|^(https?://[^/]*).*|\1/|')"
 
   for rsspath in $feeds; do
     rsspath="$(echo $rsspath | sed -n "s|.*href=['\"]\([^'\"]*\)['\"].*|\1|p")"
@@ -40,8 +40,8 @@ getYoutubeRss() {
   case "$path" in
   *"/channel/"*) channel_id="$(echo $path | sed -r 's|.*channel/([^/]*).*|\1|')" && feed="https://www.youtube.com/feeds/videos.xml?channel_id=${channel_id}" ;;
   *"/c/"* | *"/user/"*)
-    feed=$(wget -q "$url" -O tmp_rssget_yt &&
-      sed -n 's|.*\("rssUrl":"[^"]*\).*|\1|; p' tmp_rssget_yt |
+    feed=$(wget -q "$url" -O - |
+      sed -n 's|.*\("rssUrl":"[^"]*\).*|\1|; p' |
       grep rssUrl |
         sed 's|"rssUrl":"||')
     ;;
@@ -69,7 +69,7 @@ getGithubRss() {
     echo "${url}/commits.atom"
     echo "${url}/releases.atom"
     echo "${url}/tags.atom"
-  elif echo $url | grep -E "github.com/[^/]*(/)" >/dev/null; then
+  elif echo $url | grep -E "github.com/[^/]+$" >/dev/null; then
     echo "${url}.atom"
   fi
 }

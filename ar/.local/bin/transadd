@@ -23,8 +23,8 @@ directory="$HOME/Torrents"
     exit 0
     ;;
   *)
-    added_torrents=$(transmission-remote -l | grep -vE '^ID|Sum' | awk '{print $NF}' | sed 's/\.torrent$//')
-    filtered_files=$(ls "$directory"/*.torrent 2>/dev/null | sed "s|^$directory/||" | sed 's/\.torrent$//' | grep -vF "$added_torrents")
+    added_torrents=$(transmission-remote -l | grep -vE '^ *ID|^Sum' | awk '{print $NF}' | sed 's/\.torrent$//')
+    filtered_files=$(ls "$directory"/*.torrent 2>/dev/null | sed "s|^$directory/||" | sed 's/\.torrent$//' | { [ -n "$added_torrents" ] && grep -vF "$added_torrents" || cat; })
     [ -n "$filtered_files" ] && {
       choice=$(echo "$filtered_files" | dmenu -i -l 20 -p "Select Torrent:")
       [ -n "$choice" ] && transmission-remote -a "$directory/$choice.torrent" && notify-send "🔽 Torrent added." && sigstatus

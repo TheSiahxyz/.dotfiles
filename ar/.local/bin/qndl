@@ -734,7 +734,7 @@ kill_job() {
   while IFS= read -r _id; do
     [ -z "$_id" ] && continue
 
-    _t="$(awk -F'\t' -v id="$_id" '$1 == id {print $2; exit}' "$_cache" 2>/dev/null)"
+    _t="$(awk -F'\t' -v id="$_id" '$1 == id {t = $2} END {print t}' "$_cache" 2>/dev/null)"
     _max="$(_helper_offset_for "${_t:-video}")"
 
     _off=0

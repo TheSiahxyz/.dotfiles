@@ -5,6 +5,8 @@ if [ -z "$1" ]; then
   exit 1
 fi
 
+case $1 in *[!0-9]*) echo "minutes must be a whole number" >&2; exit 1 ;; esac
+
 mins=$1
 message=$2
 

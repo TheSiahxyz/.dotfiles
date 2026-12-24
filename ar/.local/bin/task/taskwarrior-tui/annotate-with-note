@@ -16,7 +16,8 @@ for subdir in $subdirs; do
 done
 
 # Find files in the specified subdirectories and show fzf dialog to select an existing note
-filepath=$(find "$search_paths" -type f -name '*.md' | fzf --preview "bat --color=always {}")
+# shellcheck disable=SC2086 # the list is split on purpose
+filepath=$(find $search_paths -type f -name '*.md' | fzf --preview "bat --color=always {}")
 
 # If fzf was cancelled, exit the script
 if [ -z "$filepath" ]; then

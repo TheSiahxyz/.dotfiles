@@ -1,8 +1,9 @@
 #!/bin/sh
 
 mount_encrypted() {
-  echo "$passphrase" | sudo mount -t ecryptfs "$1" "$2" \
-    -o ecryptfs_cipher=aes,ecryptfs_key_bytes=32,ecryptfs_passthrough=no,ecryptfs_enable_filename_crypto=yes,ecryptfs_sig=$ecryptfs_sig,ecryptfs_fnek_sig=$fnek_sig,key=passphrase:passphrase_passwd=$(printf '%s' "$passphrase")
+  # The passphrase goes through stdin: options are visible to everyone in `ps`
+  printf 'passphrase_passwd=%s\n' "$passphrase" | sudo mount -t ecryptfs "$1" "$2" \
+    -o ecryptfs_cipher=aes,ecryptfs_key_bytes=32,ecryptfs_passthrough=no,ecryptfs_enable_filename_crypto=yes,ecryptfs_sig=$ecryptfs_sig,ecryptfs_fnek_sig=$fnek_sig,key=passphrase:passphrase_passwd_fd=0
 }
 
 is_mounted() {

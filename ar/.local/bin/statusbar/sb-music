@@ -265,7 +265,7 @@ case $BLOCK_BUTTON in
 4) mpc prev ;;
 5) mpc next ;;
 6) setsid -f "$TERMINAL" -e "$EDITOR" "$0" ;;
-9) playerctl prev ;;
+9) playerctl previous ;;
 10) playerctl next ;;
 16) mpc seek -5 ;;           # horizontal scroll left
 17) mpc seek +5 ;;           # horizontal scroll right

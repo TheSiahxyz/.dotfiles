@@ -51,7 +51,7 @@
   zero-style = syntax
 [diff]
   colorMoved = default
-  tool = vscode
+  tool = nvimdiff
 [difftool "vscode"]
   cmd = code --wait --diff $LOCAL $REMOTE
 [include]
@@ -61,7 +61,7 @@
 [interactive]
   diffFilter = delta --color-only
 [merge]
-  tool = vscode
+  tool = nvimdiff
   conflictstyle = diff3
 [mergetool]
   keepBackup = false

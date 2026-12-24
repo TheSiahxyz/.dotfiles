@@ -120,7 +120,7 @@ fi
 
 # Handle generate step (runs before container selection)
 if [ "$GENERATE_MODE" = 1 ]; then
-    git_root=$(git rev-parse --show-toplevel 2>/dev/null)
+    git_root=$(git rev-parse --show-toplevel 2>/dev/null) || true
     if [ -n "$git_root" ]; then
         project_dir="$git_root"
         echo "[INFO] Found git root: $git_root"
@@ -334,7 +334,7 @@ if [ "$MIGRATE_MODE" = 1 ]; then
             while IFS= read -r num; do
                 sql_file_path=$(sed -n "${num}p" "$SQL_FILES_TMP")
                 migrate_seq=$((migrate_seq + 1))
-                { printf 'BEGIN;\n'; cat "$sql_file_path"; printf '\nCOMMIT;\n'; } > "$QUERY_TMP_DIR/${migrate_seq}_$(basename "$sql_file_path")"
+                { printf 'BEGIN;\n'; cat "$sql_file_path"; printf '\nCOMMIT;\n'; } > "$QUERY_TMP_DIR/$(printf '%03d' "$migrate_seq")_$(basename "$sql_file_path")"
             done < "$SELECTED_TMP"
 
             query="__MIGRATE__"
@@ -357,14 +357,15 @@ if [ -z "$query" ]; then
 
     case "$db_type" in
         postgres)
-            db_name=$(docker exec "$container_id" sh -c 'echo $POSTGRES_DB' 2>/dev/null || echo "postgres")
-            user=$(docker exec "$container_id" sh -c 'echo $POSTGRES_USER' 2>/dev/null || echo "postgres")
+            db_name=$(docker exec "$container_id" sh -c 'echo ${POSTGRES_DB:-${POSTGRES_USER:-postgres}}' 2>/dev/null || echo "postgres")
+            user=$(docker exec "$container_id" sh -c 'echo ${POSTGRES_USER:-postgres}' 2>/dev/null || echo "postgres")
             docker exec -it "$container_id" psql -U "$user" -d "$db_name"
             ;;
         mysql)
             db_name=$(docker exec "$container_id" sh -c 'echo $MYSQL_DATABASE' 2>/dev/null || echo "")
-            user=$(docker exec "$container_id" sh -c 'echo $MYSQL_USER' 2>/dev/null || echo "root")
+            user=$(docker exec "$container_id" sh -c 'echo ${MYSQL_USER:-root}' 2>/dev/null || echo "root")
             password=$(docker exec "$container_id" sh -c 'echo $MYSQL_ROOT_PASSWORD' 2>/dev/null || echo "")
+            [ -z "$password" ] || user="root" # it is root's password
 
             if [ -n "$password" ]; then
                 docker exec -it "$container_id" mysql -u"$user" -p"$password" ${db_name:+-D "$db_name"}
@@ -373,7 +374,7 @@ if [ -z "$query" ]; then
             fi
             ;;
         mongo)
-            db_name=$(docker exec "$container_id" sh -c 'echo $MONGO_INITDB_DATABASE' 2>/dev/null || echo "test")
+            db_name=$(docker exec "$container_id" sh -c 'echo ${MONGO_INITDB_DATABASE:-test}' 2>/dev/null || echo "test")
             docker exec -it "$container_id" mongosh "$db_name"
             ;;
         redis)
@@ -391,8 +392,8 @@ else
 
     case "$db_type" in
         postgres)
-            db_name=$(docker exec "$container_id" sh -c 'echo $POSTGRES_DB' 2>/dev/null || echo "postgres")
-            user=$(docker exec "$container_id" sh -c 'echo $POSTGRES_USER' 2>/dev/null || echo "postgres")
+            db_name=$(docker exec "$container_id" sh -c 'echo ${POSTGRES_DB:-${POSTGRES_USER:-postgres}}' 2>/dev/null || echo "postgres")
+            user=$(docker exec "$container_id" sh -c 'echo ${POSTGRES_USER:-postgres}' 2>/dev/null || echo "postgres")
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
@@ -429,8 +430,9 @@ else
             ;;
         mysql)
             db_name=$(docker exec "$container_id" sh -c 'echo $MYSQL_DATABASE' 2>/dev/null || echo "")
-            user=$(docker exec "$container_id" sh -c 'echo $MYSQL_USER' 2>/dev/null || echo "root")
+            user=$(docker exec "$container_id" sh -c 'echo ${MYSQL_USER:-root}' 2>/dev/null || echo "root")
             password=$(docker exec "$container_id" sh -c 'echo $MYSQL_ROOT_PASSWORD' 2>/dev/null || echo "")
+            [ -z "$password" ] || user="root" # it is root's password
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
@@ -473,7 +475,7 @@ else
             fi
             ;;
         mongo)
-            db_name=$(docker exec "$container_id" sh -c 'echo $MONGO_INITDB_DATABASE' 2>/dev/null || echo "test")
+            db_name=$(docker exec "$container_id" sh -c 'echo ${MONGO_INITDB_DATABASE:-test}' 2>/dev/null || echo "test")
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
@@ -508,7 +510,7 @@ else
             fi
             ;;
         redis)
-            if docker exec -it "$container_id" redis-cli "$query"; then
+            if printf '%s\n' "$query" | docker exec -i "$container_id" redis-cli; then
                 echo ""
                 echo "[SUCCESS] Command executed successfully"
             else

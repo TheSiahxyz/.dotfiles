@@ -1,6 +1,6 @@
 #!/bin/sh
 
-drives=$(lsblk -n -r -o NAME,SIZE,MOUNTPOINT | grep -E --color=always '3[0-9].*M')
+drives=$(lsblk -n -r -o NAME,SIZE,MOUNTPOINT | awk '$2 ~ /^3[0-9](\.[0-9]+)?M$/ && $3 !~ /^\/boot/')
 drive=$(echo "$drives" | awk '{print $1}' | head -n1)
 [ -z "$drive" ] && exit
 echo "$drives"
@@ -12,7 +12,7 @@ firmware="$(find "$firmwarepath" "${XDG_DOWNLOAD_DIR:-${HOME}/Downloads}" -type 
 [ -f "$firmwarepath/$(basename "$firmware")" ] || mv "$firmware" "$firmwarepath/"
 mp="/media/$USER/firmware"
 [ -d "$mp" ] || mkdir -p "$mp"
-sudo -A mount "$drive" "$mp"
+sudo -A mount "$drive" "$mp" || exit 1
 sudo -A cp "$firmwarepath/$(basename "$firmware")" "$mp/"
 [ -f "$firmwarepath/$(basename "$firmware")" ] || exit 1
 ls -la "$mp"

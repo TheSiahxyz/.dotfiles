@@ -11,10 +11,7 @@ case $BLOCK_BUTTON in
 6) setsid -f "$TERMINAL" -e "$EDITOR" "$0" ;;
 7)
   kb_choice="$(awk '/! layout/{flag=1; next} /! variant/{flag=0} flag {print $2, "- " $1}' /usr/share/X11/xkb/rules/base.lst | dmenu -l 15)"
-  [ -z "$kb_choice" ] && exit 0
-  kb="$(echo "$kb_choice" | awk '{print $3}')"
-  setxkbmap "$kb"
-  pkill -RTMIN+8 "${STATUSBAR:-dwmblocks}"
+  [ -n "$kb_choice" ] && setxkbmap "$(echo "$kb_choice" | awk '{print $3}')"
   ;;
 esac
 

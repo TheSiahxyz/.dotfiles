@@ -32,10 +32,11 @@ usage() {
 addurls() {
   url=$(echo | dmenu -i -p "Enter a url: ")
   [ -z "$url" ] && printf "Error: url must be provided\n\n" && exit 0
+  url="${url#https://}"
 
   description=$(echo | dmenu -i -p "Enter a description of the url: ")
-  [ -z "$description" ] && echo "https://$url" >>~/.local/share/thesiah/snippets
-  [ -n "$description" ] && echo "$description https://$url" >>~/.local/share/thesiah/snippets
+  [ -z "$description" ] && echo "https://$url" >>~/.local/share/thesiah/urls
+  [ -n "$description" ] && echo "$description https://$url" >>~/.local/share/thesiah/urls
 }
 
 opentool() {
@@ -110,7 +111,10 @@ openinbrowser() {
   esac
 
   tmp_file="$(mktemp)"
+  trap 'rm -f "$tmp_file" "$tmp_file-wal" "$tmp_file-shm"' EXIT
   cp -f "$db_path" "$tmp_file"
+  # the newest rows stay in the write-ahead log while the browser is running
+  [ -f "$db_path-wal" ] && cp -f "$db_path-wal" "$tmp_file-wal"
 
   type dmenu >/dev/null 2>&1 &&
     selection="dmenu -i -l 20 -p \"Choose a $1 to open:\"" ||
@@ -155,7 +159,7 @@ openinbrowser() {
     esac
     ;;
   esac
-  choice=$(sqlite3 "$tmp_file" "$sqlite_query" | eval "$selection" | cut -d'|' -f2 | sed 's|.*\(https://\)|\1|' | xargs)
+  choice=$(sqlite3 "$tmp_file" "$sqlite_query" | eval "$selection" | sed 's/.* | //')
   if [ -n "$choice" ]; then
     if echo "$1" | grep -q "private"; then
       "$BROWSER" --private-window "$choice"
@@ -165,7 +169,6 @@ openinbrowser() {
   else
     exit
   fi
-  rm "$tmp_file"
 }
 
 geturls() {

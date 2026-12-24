@@ -20,7 +20,7 @@ case "$url" in
   curl -sL -o "$tmpfile" "$url" && zathura "$tmpfile" >/dev/null 2>&1 &
   ;;
 *mp3 | *flac | *opus | *mp3?source*)
-  qndl "$url" 'curl -LO' >/dev/null 2>&1
+  cd "${XDG_DOWNLOAD_DIR:-${HOME}/Downloads}" && tsp curl -fLO "$url" >/dev/null 2>&1
   ;;
 *)
   [ -f "$url" ] && setsid -f "${TERMINAL:-st}" -e "$EDITOR" "$url" >/dev/null 2>&1 || setsid -f "${BROWSER}" "$url" >/dev/null 2>&1

@@ -6,9 +6,12 @@
                      |_|        |_|   |_|
 
 ncmpcpp is the music player.
-    h/j/k/l - Move left/down/up/right
+    h/j/k/l - Move left/down/up/right (l also enters/plays, h goes to parent directory)
     d/u - Down/up page
-    a - Add song(s) to playlist
+    space - Add song under cursor to playlist
+    a - Add selected song(s) to a playlist
+    x - Delete song(s) from playlist
+    J/K - Move sort criterion down/up (in sort dialog)
     c - Clear playlist
     g - Go to top
     G - Go to bottom
@@ -17,5 +20,11 @@ ncmpcpp is the music player.
     f - Music sorted by directory structure
     t - Tag editor
     s - Search
+    n/N - Next/previous found item
+    . - Lyrics
     v - Visualizer
     P - Playlist
+    + - Clock
+    -/= - Volume down/up
+    U - Update database
+    q - Quit

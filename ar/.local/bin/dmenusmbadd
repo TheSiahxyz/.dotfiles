@@ -7,7 +7,7 @@ os="$(grep '^ID=' /etc/os-release | cut -d= -f2)"
 restartinit() {
   case "$(basename "$(readlink -f /sbin/init)" | sed 's/-init//g')" in
   *systemd*)
-    sudo systemctl restart smb >/dev/null/ 2>&1 && sudo systemctl restart nmb >/dev/null/ 2>&1
+    sudo systemctl restart smb >/dev/null 2>&1 && sudo systemctl restart nmb >/dev/null 2>&1
     ;;
   *runit*)
     sudo sv restart smbd >/dev/null 2>&1 && sudo sv restart nmbd >/dev/null 2>&1
@@ -47,7 +47,7 @@ fi
 [ -d "$folder_path" ] || exit 1
 
 if grep -qF "[$USER-$os-$folder_name]" "$samba_conf"; then
-  notify-send "📁The folder '$target_name' is already shared."
+  notify-send "📁The folder '$folder_name' is already shared."
   exit 0
 fi
 

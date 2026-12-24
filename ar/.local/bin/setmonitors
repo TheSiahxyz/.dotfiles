@@ -78,7 +78,7 @@ if echo "$lid_state" | grep -q "closed"; then
     xrandr --output "$edp" --off --output "$hdmi" --primary $hdmi_cfg
   elif [ -z "$hdmi" ] && [ -n "$dp" ] && [ -n "$edp" ]; then
     xrandr --output "$edp" --off --output "$dp" --primary $dp_cfg
-  else
+  elif [ -n "$hdmi$dp$display" ]; then
     xrandr --output "$edp" --off --output "$display" --auto --primary
   fi
 else

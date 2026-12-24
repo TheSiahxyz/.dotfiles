@@ -15,7 +15,6 @@
   progress_bar_corner_radius = 5
 
   indicate_hidden = yes
-  shrink = no
 	separator_height = 5
   separator_color = "#00000000"
   padding = 5

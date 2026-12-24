@@ -43,8 +43,8 @@ if ! echo "$repo" | grep -Eq '^(https://github\.com/[^/]+/[^/]+(\.git)?|git@gith
   exit 1
 fi
 
-# Extract the base URL for the repository (removes any trailing .git)
-url="$(echo "$repo" | grep -Eo 'https://github.com/[^/]+/[^/]+' | sed 's/\.git$//')"
+# Remove any trailing .git
+url="${repo%.git}"
 
 # Determine the directory name for cloning
 if [ -n "$dirname" ]; then

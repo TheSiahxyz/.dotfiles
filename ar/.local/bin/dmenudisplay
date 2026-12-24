@@ -28,7 +28,7 @@ get_resolution() {
     # No EDID-preferred mode on some displays makes --auto fall back to a tiny
     # mode (e.g. 640x480). Default to the highest available mode instead.
     best=$(xrandr --query | sed -n "/^$display/,/^[^ ]/p" |
-      grep -v "^$display" | grep -E "^[[:space:]]+[0-9]+x[0-9]+" |
+      grep -v "^$display" | grep -E "^[[:space:]]+[0-9]+x[0-9]+[[:space:]]" |
       awk '{print $1}' | sort -t x -k1,1n -k2,2n | tail -n1)
     [ -n "$best" ] && echo "--mode $best" || echo "--auto"
   fi
@@ -64,7 +64,7 @@ res_wh() {
   *--mode*) echo "$opt" | sed 's/.*--mode //; s/x/ /' ;;
   *)
     xrandr --query | sed -n "/^$display/,/^[^ ]/p" |
-      grep -v "^$display" | grep -E "^[[:space:]]+[0-9]+x[0-9]+" |
+      grep -v "^$display" | grep -E "^[[:space:]]+[0-9]+x[0-9]+[[:space:]]" |
       awk '{print $1}' | sort -t x -k1,1n -k2,2n | tail -n1 | sed 's/x/ /'
     ;;
   esac
@@ -77,7 +77,7 @@ twoscreen() { # If multi-monitor is selected and there are two screens.
   # version for the internal display
   if [ "$mirror" = "yes" ]; then
     external=$(echo "$screens" | dmenu -i -p "Optimize resolution for:")
-    internal=$(echo "$screens" | grep -v "$external")
+    internal=$(echo "$screens" | grep -vxF "$external")
 
     res_external=$(xrandr --query | sed -n "/^$external/,/\+/p" |
       tail -n 1 | awk '{print $1}')

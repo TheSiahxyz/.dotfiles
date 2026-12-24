@@ -24,28 +24,28 @@ test -n "$chosen"
 label=$(df "/${chosen#*/}" | tail -n 1 | awk '{print $1}' | xargs -I {} sudo blkid {} | awk -F '\"' '{print $2}')
 if [ -n "$label" ]; then
   mountpath="$(sudo lsblk -no "mountpoints" "$(df "/${chosen#*/}" | tail -n 1 | awk '{print $1}')")"
-  sudo -A umount -l "/${chosen#*/}"
-  notify-send "⏏️ Device unmounted." "$chosen has been unmounted."
+  if sudo -A umount "/${chosen#*/}"; then
+    notify-send "⏏️ Device unmounted." "$chosen has been unmounted."
+  else
+    sudo -A umount -l "/${chosen#*/}"
+    notify-send -u critical "⚠️ Device still busy." "$chosen is detached, but close programs using it before unplugging."
+  fi
   if [ "/media/$USER/${chosen##*/}" = "/${chosen#*/}" ] &&
     [ "${chosen##*/}" = "$label" ] &&
     [ "/media/$USER/${chosen##*/}" = "$mountpath" ] &&
     [ -e "/${chosen#*/}" ] &&
     [ ! -s "/${chosen#*/}" ]; then
     chosen="/${chosen#*/}"
-    rm -r "${chosen:?}" >/dev/null 2>&1 || sudo -A rm -r "${chosen:?}"
+    rmdir "${chosen:?}" >/dev/null 2>&1 || sudo -A rmdir "${chosen:?}"
     notify-send "🚮 Mounted path removed." "$chosen has been removed."
   fi
 else
-  if grep -q "/${chosen#*/}" /etc/mtab | grep -qE "cifs" /etc/mtab; then
-    sudo -A umount "/${chosen#*/}"
-    notify-send "⏏️ SMB Drive unmounted." "/${chosen#*/} has been unmounted."
-  elif grep -q "/${chosen#*/}" /etc/mtab | grep -q "ifus" /etc/mtab; then
-    sudo -A umount "/${chosen#*/}"
-    notify-send "⏏️ IOS Drive unmounted." "/${chosen#*/} has been unmounted."
-  fi
+  # phones and network shares; set -e stops here if it is still in use
+  sudo -A umount "/${chosen#*/}"
+  notify-send "⏏️ Device unmounted." "/${chosen#*/} has been unmounted."
   chosen="/${chosen#*/}"
   [ -e "$chosen" ] && [ ! -s "$chosen" ] &&
-    sudo -A rm -r "${chosen:?}" &&
+    sudo -A rmdir "${chosen:?}" &&
     notify-send "🚮 Mounted path removed." "$chosen has been removed."
 fi
 

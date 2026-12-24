@@ -42,7 +42,7 @@ linkbg() {
   case "$(file -L --mime-type -b "$1" 2>/dev/null)" in
   image/png | image/jpeg) ln -sf "$1" "$bgloc" ;;
   *)
-    if magick "$1" "$wallloc/converted.png" 2>/dev/null; then
+    if magick "$1[0]" "$wallloc/converted.png" 2>/dev/null; then
       ln -sf "$wallloc/converted.png" "$bgloc"
     else
       [ -z "$silent" ] && notify-send "🖼️ Error" "Could not convert that image for wallpaper."

@@ -1,10 +1,10 @@
 #!/bin/sh
 
-# Get list of pacman and yay upgradable packages
+# Get list of pacman and AUR upgradable packages
 pacman_updates=$(pacman -Qu)
-yay_updates=$(yay -Qu)
+yay_updates=$(yay -Qua | sed 's/^/[AUR] /')
 
-# Count the number of upgradable packages, filtering yay's output to count only AUR packages
+# Count the number of upgradable packages
 pacman_count=$(printf "%s" "$pacman_updates" | grep -c '^\S')
 aur_count=$(printf "%s" "$yay_updates" | grep -c '^\[AUR\]')
 

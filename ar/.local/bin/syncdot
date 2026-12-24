@@ -20,11 +20,14 @@ if ! echo "$stash_result" | grep -q "No local changes to save"; then
 fi
 
 echo "${BLUE}Pulling updates from dotfiles repo...${NC}"
-git pull origin master
+git pull origin master || {
+  [ "$needs_pop" -eq 1 ] && git stash pop
+  exit 1
+}
 
 if [ "$needs_pop" -eq 1 ]; then
   echo "${BLUE}Popping stashed changes...${NC}"
-  git stash pop
+  git stash pop || true # conflicts are reported below
 fi
 
 # Check for merge conflicts after attempting to pop the stash

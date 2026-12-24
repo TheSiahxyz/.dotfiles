@@ -95,6 +95,7 @@ drop_datacenter_ips() {
   }
   lines="$CACHE_DIR/lines.$$"
   cat >"$lines"
+  [ -s "$lines" ] || { rm -f "$lines"; return; }
   zcat "$ASN_DB" | awk -F'\t' -v re="$DATACENTER_ORG_RE" '
     function pad(g,  l) { g = tolower(g); l = length(g); return substr("0000" g, l + 1, 4) }
     function v4key(a,  p) { split(a, p, "."); return (((p[1] * 256 + p[2]) * 256 + p[3]) * 256 + p[4]) }

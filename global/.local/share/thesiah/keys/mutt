@@ -20,8 +20,8 @@ mutt is the email client.
     ctrl-f - Search mail indexed with notmuch
     ctrl-r - Mark all as read
     l - Limit mail
-    o - Run quick sync with offlineimap
-    O - Run full sync with offlineimap
+    o - Run quick sync with mbsync
+    O - Run full sync with mbsync
     C - Copy a message to another mailbox
     M - Move a message to another mailbox
     B - Hide/reveal sidebar

@@ -46,7 +46,7 @@ done <"$file"
 sorted=$(printf '%b' "$functions" | sort)
 
 # Print out the sorted functions with aliases and comments in a readable format
-formatted=$(printf '%b' "$sorted" | while IFS='|' read -r f_name alias_name comment; do
+formatted=$(printf '%b\n' "$sorted" | while IFS='|' read -r f_name alias_name comment; do
   if [ -n "$alias_name" ]; then
     printf 'fn: %-30s - %s (alias: %s)\n' "$f_name" "$comment" "$alias_name"
   else

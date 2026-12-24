@@ -41,12 +41,12 @@ else
   remote="origin"
 fi
 
-merge_base=$(git merge-base HEAD "$base_branch")
+merge_base=$(git merge-base HEAD "$base_branch" 2>/dev/null) || merge_base=HEAD
 file_list=$(git log --pretty=format: --name-only -n 30 | grep . | awk '!seen[$0]++' | head -n 30)
 
 # Generate the file list and verify each file path
 existing_files=$(echo "$file_list" | while IFS= read -r file; do
-  [ -f "$file" ] && echo "$repo_root/$file"
+  if [ -f "$file" ]; then echo "$repo_root/$file"; fi
 done)
 
 # Use fzf-tmux to select from the sorted list

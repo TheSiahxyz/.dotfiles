@@ -149,7 +149,7 @@ alias countfiles="for t in files links directories; do echo \`find . -type \${t:
 alias checkcommand="type -t"
 
 # Show current network connections to the server
-alias ipview="netstat -anpl | grep :80 | awk '{print $5}' | cut -d':' -f1 | sort | uniq -c | sort -n | sed -e 's/^ *//' -e 's/ *$//'"
+alias ipview="netstat -anpl | grep :80 | awk '{print \$5}' | cut -d':' -f1 | sort | uniq -c | sort -n | sed -e 's/^ *//' -e 's/ *$//'"
 
 # Show open ports
 alias openports="netstat -nape --inet"
@@ -185,9 +185,9 @@ alias sha1="openssl sha1"
 
 # Shell
 alias \
-  tobash="sudo chsh $USER -s /bin/bash && 'Now log out.'" \
-  tozsh="sudo chsh $USER -s /bin/zsh && 'Now log out.'" \
-  tofish="sudo chsh $USER -s /bin/fish && 'Now log out.'"
+  tobash="sudo chsh $USER -s /bin/bash && echo 'Now log out.'" \
+  tozsh="sudo chsh $USER -s /bin/zsh && echo 'Now log out.'" \
+  tofish="sudo chsh $USER -s /bin/fish && echo 'Now log out.'"
 
 # VIMRC
 alias \
@@ -195,7 +195,7 @@ alias \
   vi="vim"
 
 # wget
-alias wget=wget --hsts-file="~/.cache/wget-hsts"
+alias wget="wget --hsts-file=$HOME/.cache/wget-hsts"
 
 # rsync
 alias \
@@ -560,8 +560,8 @@ rot13() {
 # Trim leading and trailing spaces (for scripts)
 trim() {
   local var=$@
-  var='${var#"${var%%[![:space:]]*}"}' # remove leading whitespace characters
-  var='${var%"${var##*[![:space:]]}"}' # remove trailing whitespace characters
+  var="${var#"${var%%[![:space:]]*}"}" # remove leading whitespace characters
+  var="${var%"${var##*[![:space:]]}"}" # remove trailing whitespace characters
   echo -n "$var"
 }
 

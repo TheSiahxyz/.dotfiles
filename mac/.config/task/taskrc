@@ -44,7 +44,8 @@ include dark-yellow-green.theme
 search.case.sensitive=no
 
 # Sync
-sync.encryption_secret=VO,mr[Pg&[Y^m]hu=zL
+# sync.encryption_secret lives outside this public repo
+include ~/.local/share/task/sync.rc
 sync.gcp.bucket=task.thesiah.xyz
 sync.gcp.credential_path=~/.local/share/task/task-sync-server.json
 

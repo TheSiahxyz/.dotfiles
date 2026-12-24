@@ -8,7 +8,8 @@
 # @description : simple xdotool script used to reload browsers
 ######################################################################
 
-browserclass="${BROWSER:-firefox}"
+browserclass="${BROWSER##*/}"
+browserclass="${browserclass:-firefox}"
 
 #===  FUNCTION  ======================================================
 #         NAME: moveto
@@ -29,7 +30,7 @@ moveto() {
 # Save the current window
 cwid=$(xdotool getwindowfocus)
 # Find the browser window
-twid=$(xdotool search --onlyvisible --class "${browserclass}")
+twid=$(xdotool search --onlyvisible --class "${browserclass}" | head -n1)
 [ -z "${twid}" ] && notify-send 'failed to determine browser window' && exit
 [ -z "${cwid}" ] && notify-send 'failed to determine current window' && exit
 
