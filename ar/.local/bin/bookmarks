@@ -32,11 +32,14 @@ usage() {
 addurls() {
   url=$(echo | dmenu -i -p "Enter a url: ")
   [ -z "$url" ] && printf "Error: url must be provided\n\n" && exit 0
-  url="${url#https://}"
+  case "$url" in
+  http://* | https://*) ;;
+  *) url="https://$url" ;;
+  esac
 
   description=$(echo | dmenu -i -p "Enter a description of the url: ")
-  [ -z "$description" ] && echo "https://$url" >>~/.local/share/thesiah/urls
-  [ -n "$description" ] && echo "$description https://$url" >>~/.local/share/thesiah/urls
+  [ -z "$description" ] && echo "$url" >>~/.local/share/thesiah/urls
+  [ -n "$description" ] && echo "$description $url" >>~/.local/share/thesiah/urls
 }
 
 opentool() {

@@ -8,24 +8,32 @@ mutt is the email client.
     j/k - Move down/up
     d/u - Move down/up half page
     gg - Move to top
+    l - Open mail (in mail: view attachments)
+    h - Exit mail/attachments
+    H - View raw message
     v - View/download attachments
+    space - Tag mail
     G - Move to last message
     r - Reply
     R - Reply all
     S - Sync/save mailbox changes
     D - Mark message for deletion
     U - Unmark message for deletion
-    ctrl-u - Seek urls
-    ,, - Seek urls
+    ctrl-a - Toggle read/unread
+    ctrl-w - Seek urls with urlscan
+    gc - Copy verification code to clipboard
+    a - Add sender to abook
     ctrl-f - Search mail indexed with notmuch
     ctrl-r - Mark all as read
-    l - Limit mail
-    o - Run quick sync with mbsync
-    O - Run full sync with mbsync
-    C - Copy a message to another mailbox
-    M - Move a message to another mailbox
+    L - Limit mail
+    A - Show all mail (undo limit)
+    o - Sync current account with mailsync
+    O - Sync all accounts with mailsync
+    C# - Copy mail to another mailbox (# is the letter used with g below, e.g. Ca for archive)
+    M# - Move mail to another mailbox (e.g. Mt for trash)
     B - Hide/reveal sidebar
     ctrl-j/k - Move down/up on sidebar
+    ctrl-n/p - Next/previous sidebar mailbox with new mail
     ctrl-o - Open box selected in sidebar
     ga - Go to archive
     gi - Go to inbox
@@ -34,4 +42,4 @@ mutt is the email client.
     gp - Go to spam
     gj - Go to junk
     gt - Go to trash
-    i# - Go to a different account (# is the number of the account)
+    i# - Go to a different account (# is the key of the account: 0-9, a-z)
