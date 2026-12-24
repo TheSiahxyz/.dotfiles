@@ -1,0 +1,16 @@
+#!/bin/sh
+
+# Start transmission-daemon with the torrent folders of the current user.
+# settings.json cannot expand ~ or $HOME, so its absolute paths only fit one
+# user name; these options override them. Extra arguments are passed on.
+
+# GUI callers (AeroSpace, launchd) do not have Homebrew on PATH
+[ -d /opt/homebrew/bin ] && PATH="/opt/homebrew/bin:$PATH"
+
+torrents="$HOME/Torrents"
+mkdir -p "$torrents/complete" "$torrents/incomplete"
+
+exec transmission-daemon \
+  --download-dir "$torrents/complete" \
+  --incomplete-dir "$torrents/incomplete" \
+  --watch-dir "$torrents" "$@"

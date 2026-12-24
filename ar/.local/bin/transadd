@@ -8,7 +8,7 @@
 sigstatus() { pkill -RTMIN+25 "${STATUSBAR:-dwmblocks}" 2>/dev/null; return 0; }
 
 pidof transmission-daemon >/dev/null || {
-  transmission-daemon &&
+  "$HOME/.local/bin/torstart" &&
     notify-send "Starting transmission daemon..." &&
     sleep 3 && sigstatus
 }

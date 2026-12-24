@@ -5,29 +5,39 @@
 # transmission-daemon sometimes fails to take remote requests in its first moments, hence the sleep.
 
 pgrep -x transmission-daemon >/dev/null 2>&1 || (
-  transmission-daemon &&
+  "$HOME/.local/bin/torstart" &&
     osascript -e 'display notification "💡 Starting transmission daemon..." with title "transmission-daemon"' &&
     sleep 3
 )
 
 directory="$HOME/Torrents"
 
-[ "$1" = "-l" ] && {
-  URL=$(pbpaste)
-  case "$URL" in
-  http://* | https://* | magnet:?*)
-    transmission-remote -a "$URL" && osascript -e "display notification \"🔽 Torrent added.\" with title \"dotfiles\""
-    exit 0
-    ;;
-  *)
-    added_torrents=$(transmission-remote -l | grep -vE '^ID|Sum' | awk '{print $NF}' | sed 's/\.torrent$//')
-    filtered_files=$(ls "$directory"/*.torrent 2>/dev/null | sed "s|^$directory/||" | sed 's/\.torrent$//' | grep -vF "$added_torrents")
-    [ -n "$filtered_files" ] && {
-      choice=$(echo "$filtered_files" | fzf --layout=reverse --height 40% --prompt "Select Torrent: ")
-      [ -n "$choice" ] && transmission-remote -a "$directory/$choice.torrent" && osascript -e "display notification \"🔽 Torrent added.\" with title \"dotfiles\""
-    } || osascript -e "display notification \"🤷 No new torrent found.\" with title \"dotfiles\""
-    ;;
-  esac
-} || {
-  transmission-remote -a "$@" && osascript -e "display notification \"$TR_TORRENT_NAME\" with title \"🔽 Torrent added.\""
+notify() {
+  osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' "$1" "$2" >/dev/null 2>&1
 }
+
+add() { transmission-remote -a "$@" && notify "🔽 Torrent added." "${1##*/}"; }
+
+if [ "$1" != "-l" ]; then
+  add "$@"
+  exit
+fi
+
+URL=$(pbpaste)
+case "$URL" in
+http://* | https://* | magnet:\?*)
+  add "$URL"
+  ;;
+*)
+  added_torrents=$(transmission-remote -l | grep -vE '^ *ID|^Sum' | awk '{print $NF}' | sed 's/\.torrent$//')
+  # An empty pattern matches every line, so skip the filter when nothing is added yet
+  filtered_files=$(ls "$directory"/*.torrent 2>/dev/null | sed "s|^$directory/||;s/\.torrent$//" |
+    if [ -n "$added_torrents" ]; then grep -vF "$added_torrents"; else cat; fi)
+  [ -n "$filtered_files" ] || {
+    notify "🤷 No new torrent found." "$directory"
+    exit
+  }
+  choice=$(echo "$filtered_files" | fzf --layout=reverse --height 40% --prompt "Select Torrent: ")
+  [ -n "$choice" ] && add "$directory/$choice.torrent"
+  ;;
+esac

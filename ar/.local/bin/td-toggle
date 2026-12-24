@@ -9,7 +9,7 @@ if pidof transmission-daemon >/dev/null; then
     killall transmission-daemon && notify-send "transmission-daemon disabled."
 else
   [ "$(printf "No\nYes" | dmenu -i -p "Turn on transmission daemon?")" = Yes ] &&
-    transmission-daemon && notify-send "transmission-daemon enabled."
+    "$HOME/.local/bin/torstart" && notify-send "transmission-daemon enabled."
 fi
 
 sleep 3

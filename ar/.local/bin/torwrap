@@ -2,7 +2,7 @@
 
 ifinstalled stig transmission-cli || exit 1
 
-! pidof transmission-daemon >/dev/null && transmission-daemon && notify-send "Starting torrent daemon..."
+! pidof transmission-daemon >/dev/null && "$HOME/.local/bin/torstart" && notify-send "Starting torrent daemon..."
 
 sigbar() { pkill -RTMIN+25 "${STATUSBAR:-dwmblocks}"; }
 
