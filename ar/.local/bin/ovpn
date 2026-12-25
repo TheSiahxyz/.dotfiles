@@ -1,5 +1,16 @@
 #!/bin/sh
 
+VPN_CONFIG="$HOME/.config/openvpn/vpn.ovpn"
+
+# nmcli names the connection after the file, so rename it to $THESIAH_VPN
+importvpn() {
+  uuid=$(LC_ALL=C nmcli connection import type openvpn file "$VPN_CONFIG" 2>/dev/null | sed -n 's/.*(\([0-9a-f-]\{36\}\)).*/\1/p')
+  [ -n "$uuid" ] && nmcli connection modify uuid "$uuid" connection.id "$THESIAH_VPN" || {
+    notify-send "🛰️ Error to import $VPN_CONFIG"
+    exit 1
+  }
+}
+
 turnonoffvpn() {
   case "$1" in
   *on*)
@@ -14,8 +25,6 @@ turnonoffvpn() {
 [ -n "$(cat /sys/class/net/tun*/operstate 2>/dev/null)" ] && {
   turnonoffvpn off
 } || {
-  nmcli connection show | grep "$THESIAH_VPN" >/dev/null 2>&1 && turnonoffvpn on || {
-    nmcli connection import type openvpn file ~/.config/openvpn/thesiah.ovpn >/dev/null 2>&1
-    turnonoffvpn on
-  }
+  nmcli connection show "$THESIAH_VPN" >/dev/null 2>&1 || importvpn
+  turnonoffvpn on
 }
