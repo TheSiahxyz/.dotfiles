@@ -357,6 +357,16 @@ get_quality_choices() {
   _probe="$(yt-dlp "$@" -- "$_url" 2>/dev/null | head -n 2)"
   _best_ext="$(printf '%s\n' "$_probe" | sed -n 1p)"
   _formats="$(printf '%s\n' "$_probe" | sed -n 2p)"
+
+  # "best" would only duplicate the top entry when the video tops out at 1440p
+  # or 1080p, so list it just for other maximums (4K, 720p, probe failure).
+  _max_res="$(printf '%s' "$_formats" |
+    jq -r '[.[] | select(.height) | [.width // .height, .height] | min] | max' 2>/dev/null)"
+  case "$_max_res" in
+  1440 | 1080) ;;
+  *) printf 'best\n' ;;
+  esac
+
   for _res in 1440 1080; do
     get_fps_choices "$_res" "$_formats"
   done
@@ -403,9 +413,15 @@ format_quality() {
 }
 
 # Second menu, for entries that aren't a quality themselves (mp4, section).
-# $1 = prompt, $2 = choices from get_quality_choices.
+# $1 = prompt, $2 = choices from get_quality_choices. A single choice is taken
+# without asking.
 choose_resolution() {
-  printf '%s\n' best ${2:+"$2"} | grep -vx mp4 | dmenu -i -p "$1"
+  _options="$(printf '%s\n' "$2" | grep -vx mp4)"
+  if [ "$(printf '%s\n' "$_options" | grep -c .)" -eq 1 ]; then
+    printf '%s\n' "$_options"
+  else
+    printf '%s\n' "$_options" | dmenu -i -p "$1"
+  fi
 }
 
 download_video() {
@@ -415,7 +431,7 @@ download_video() {
 
   notify "🔍 Checking available formats…" "$_url"
   _choices="$(get_quality_choices "$_url")"
-  _quality="$(printf '%s\n' best ${_choices:+"$_choices"} section | dmenu -i -p 'Choose a quality')" ||
+  _quality="$(printf '%s\n' "$_choices" section | dmenu -i -p 'Choose a quality')" ||
     die "⛔ Quality selection cancelled" ""
 
   # mp4 and section aren't qualities, so they ask for the resolution separately.
