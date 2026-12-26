@@ -2,9 +2,21 @@
 -- force-media-title (reading media-title afterwards would return our own).
 local base_title = nil
 
+-- Title given on the command line (e.g. by soop, which pipes live streams in as
+-- "-"). It belongs to the first file only, so remember which one that was.
+local launch_title = mp.get_property("force-media-title", "")
+local launch_path = nil
+
 -- Runs before ytdl_hook (priority 10): drop the previous file's forced title
 -- so it cannot leak into a URL whose title ytdl_hook sets file-locally.
 mp.add_hook("on_load", 5, function()
+	local path = mp.get_property("path")
+	launch_path = launch_path or path
+	if launch_title ~= "" and path == launch_path then
+		base_title = launch_title
+		mp.set_property("force-media-title", launch_title)
+		return
+	end
 	base_title = nil
 	mp.set_property("force-media-title", "")
 end)
