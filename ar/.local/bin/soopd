@@ -6,7 +6,8 @@
 
 usage="Usage: soopd [Channel ID|URL|VOD number] [mpv option...]
 Without arguments, plays the SOOP address in the clipboard.
-Asks for the quality in dmenu unless --quality=<N> is given."
+Asks for the quality in dmenu if there is one above 1080p,
+unless --quality=<N> is given."
 
 case "${1:-}" in
 -h | --help)
@@ -38,19 +39,18 @@ fi
 case " $* " in
 *" --quality="*) ;;
 *)
-  # Live streams come only in these two; VODs have more.
-  case "${1#https://}" in
-  play.sooplive.com/*) list="Original 1080p" ;;
-  vod.sooplive.com/*) list="Original 1080p 720p 540p" ;;
-  *[!0-9]*) list="Original 1080p" ;;
-  *) list="Original 1080p 720p 540p" ;;
-  esac
-  # Escape cancels.
-  quality=$(printf '%s\n' $list | dmenu -i -p "Quality:") || exit 0
-  case "$quality" in
-  Original) ;;
-  *) set -- "$@" "--quality=$quality" ;;
-  esac
+  if ! list=$(soop "$1" --list-qualities 2>&1); then
+    echo "$list" >&2
+    notify-send "soop: $1" "$list"
+    exit 1
+  fi
+  # The list is best first; up to 1080p there is nothing worth asking.
+  best=${list%%p*}
+  if [ "${best:-0}" -gt 1080 ]; then
+    # Escape cancels.
+    quality=$(echo "$list" | dmenu -i -p "Quality:") || exit 0
+    set -- "$@" "--quality=$quality"
+  fi
   ;;
 esac
 
