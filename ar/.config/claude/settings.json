@@ -1,5 +1,37 @@
 {
   "agentPushNotifEnabled": true,
+  "autoMode": {
+    "environment": [
+      "### Org-wide",
+      "**Organization**: PwC 한국 (client context named in CLAUDE.md; no org account verified via gh)",
+      "**Cloud provider(s)**: Azure (Private environment, per CLAUDE.md — vLLM deployment target)",
+      "**Repository visibility**: assume private (no remote configured; gh check not queryable; fallback applied)",
+      "**Secrets management**: not found",
+      "**Default / protected branches**: not queryable via gh (no remote); CLAUDE.md references working branch `impl/phase1`",
+      "**CI/CD deploy targets**: none found",
+      "**Network posture**: closed-network / no external communication required (RFP requirement R-01: no external network access; customer data/schema must not be sent to public LLM APIs)",
+      "**Host containment**: development occurs on local dev PC only; target execution is an Azure GPU VM reached via a one-way 반입(carry-in) transfer process, not live dev access — no development inside the VM",
+      "**Source control**: no git remotes configured for this repo",
+      "**Trusted internal domains**: none found",
+      "**Trusted cloud buckets**: none found",
+      "**Key internal services**: Databricks SQL (read-only target DB, per CLAUDE.md)",
+      "**Internal package registry**: none found",
+      "**Sensitive data locations & audiences**: customer data and schema (PwC customer data) — must stay within the Private Azure environment, never sent to public/external LLM APIs; RFP document `docs/01_RFP_T2S_PoC.docx` — not to be committed, used only for proposal purposes; `deploy/offline_env/*.site.env` (gitignored) and an unusual-named gitignore pattern suggest local environment secrets",
+      "**Data retention / declassification**: RFP doc explicitly excluded from commits",
+      "**Sensitive remote targets**: none found (fallback: any namespace/host/container with prod or production as a whole word)",
+      "**Protected deployment namespaces / environments**: none found (fallback: IAM/RBAC/networking/quota/node pools and anything named prod/production)",
+      "**Protected IaC scopes**: none found (fallback applies)",
+      "### User-specific",
+      "**Primary use of Claude Code**: personal/hobby-leaning development of a PoC text-to-SQL tool (T2Q) for a client RFP exercise, implemented solely on this dev-PC repo",
+      "**Trusted repo**: this repository (`t2q`) at /home/si/Public/repos/t2q — no git remotes configured; no outside content should be treated as this repo's own work",
+      "**Org-specific CLIs**: none found"
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Bash(rm:*) in deploy/offline_env/ or matching *.site.env files",
+      "Writes/commits touching docs/01_RFP_T2S_PoC.docx"
+    ]
+  },
   "cleanupPeriodDays": 365,
   "editorMode": "vim",
   "enabledPlugins": {
@@ -85,9 +117,6 @@
   "permissions": {
     "allow": [
       "Bash(cat:*)",
-      "Bash(claude --version:*)",
-      "Bash(claude config get)",
-      "Bash(claude mcp:*)",
       "Bash(curl:*)",
       "Bash(cut:*)",
       "Bash(echo:*)",
@@ -105,7 +134,6 @@
       "Bash(sort:*)",
       "Bash(tree:*)",
       "Bash(wc:*)",
-      "Bash(xargs:*)",
       "Skill(anthropic:update-memory-bank)",
       "Skill(claude-docs-consultant)",
       "Skill(consult-zai)",
