@@ -58,7 +58,7 @@ local function selected_or_loaded()
         if track.type == "sub" then
             has_selected = has_selected or track.selected
             local external = track["external-filename"]
-            if external and external:match("mpv%.srt$") then
+            if external and external:match("[^/]*$") == "mpv.srt" then
                 return has_selected, external
             end
         end
