@@ -3,85 +3,41 @@
 # Source colors for consistent theming
 source "$CONFIG_DIR/colors.sh"
 
-# Get next calendar event
+# Get the next event in the coming 24 hours as "title|time".
+# icalBuddy reads the calendar store directly; AppleScript's `tell application
+# "Calendar"` launched Calendar.app on every update.
+ICALBUDDY=/opt/homebrew/bin/icalBuddy
+LOOKAHEAD_HOURS=24
+
 get_next_event() {
-  # Use EventKit to get calendar events
-  local event_info=$(
-    osascript <<'EOF'
-tell application "Calendar"
-    set currentDate to current date
-    set endOfDay to currentDate + (1 * days)
+  [[ -x $ICALBUDDY ]] || return 1
+  local from to line title when date clock hour ampm day
+  from=$(date '+%Y-%m-%d %H:%M:%S %z')
+  to=$(date -v+${LOOKAHEAD_HOURS}H '+%Y-%m-%d %H:%M:%S %z')
+  line=$("$ICALBUDDY" -nc -nrd -li 1 -b '' -ps '/|/' \
+    -iep 'title,datetime' -po 'title,datetime' \
+    -df '%Y-%m-%d' -tf '%H:%M' -eed \
+    eventsFrom:"$from" to:"$to" | head -n 1)
+  [[ -n $line ]] || return 1
 
-    set allEvents to {}
-    repeat with cal in calendars
-        set calEvents to (events of cal whose start date ≥ currentDate and start date ≤ endOfDay)
-        set allEvents to allEvents & calEvents
-    end repeat
+  IFS='|' read -r title when <<<"$line"
+  [[ $when =~ [0-9]{4}-[0-9]{2}-[0-9]{2} ]] && date=${BASH_REMATCH[0]} || date=$(date '+%Y-%m-%d')
+  [[ $date == "$(date '+%Y-%m-%d')" ]] && day="" || day="Tomorrow "
 
-    if (count of allEvents) > 0 then
-        set nextEvent to item 1 of allEvents
-        set eventStart to start date of nextEvent
-        set eventTitle to summary of nextEvent
-
-        # Find the earliest upcoming event
-        repeat with evt in allEvents
-            if start date of evt < eventStart and start date of evt ≥ currentDate then
-                set nextEvent to evt
-                set eventStart to start date of evt
-                set eventTitle to summary of evt
-            end if
-        end repeat
-
-        # Format the time properly
-        set eventHour to hours of eventStart
-        set eventMinute to minutes of eventStart
-
-        # Convert to 12-hour format
-        if eventHour = 0 then
-            set displayHour to 12
-            set ampm to "AM"
-        else if eventHour < 12 then
-            set displayHour to eventHour
-            set ampm to "AM"
-        else if eventHour = 12 then
-            set displayHour to 12
-            set ampm to "PM"
-        else
-            set displayHour to eventHour - 12
-            set ampm to "PM"
-        end if
-
-        # Format minutes with leading zero if needed
-        if eventMinute < 10 then
-            set minuteStr to "0" & eventMinute
-        else
-            set minuteStr to eventMinute as string
-        end if
-
-        set formattedTime to displayHour & ":" & minuteStr & " " & ampm
-
-        set eventDate to date string of eventStart
-        set todayDate to date string of currentDate
-
-        if eventDate = todayDate then
-            return eventTitle & "|" & formattedTime
-        else
-            return eventTitle & "|Tomorrow " & formattedTime
-        end if
-    else
-        return "No events"
-    end if
-end tell
-EOF
-  )
-
-  echo "$event_info"
+  if [[ $when =~ ([0-9]{1,2}):([0-9]{2}) ]]; then
+    hour=$((10#${BASH_REMATCH[1]}))
+    ((hour < 12)) && ampm=AM || ampm=PM
+    ((hour % 12 == 0)) && clock=12 || clock=$((hour % 12))
+    echo "$title|${day}${clock}:${BASH_REMATCH[2]} $ampm"
+  else
+    echo "$title|${day}All day"
+  fi
 }
 
 # Get calendar information
 EVENT_INFO=$(get_next_event 2>/dev/null)
 
-if [[ "$EVENT_INFO" == "No events" ]] || [[ -z "$EVENT_INFO" ]]; then
+if [[ -z "$EVENT_INFO" ]]; then
   # No upcoming events
   ICON="󰸗"
   COLOR=$GREY
