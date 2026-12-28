@@ -39,7 +39,6 @@
     "code-review@claude-plugins-official": true,
     "context-mode@context-mode": true,
     "context7@claude-plugins-official": true,
-    "ecc@ecc": true,
     "figma@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true,
     "github@claude-plugins-official": true,
@@ -66,12 +65,6 @@
       "source": {
         "source": "git",
         "url": "https://github.com/mksglu/context-mode.git"
-      }
-    },
-    "ecc": {
-      "source": {
-        "source": "git",
-        "url": "https://github.com/affaan-m/ECC.git"
       }
     }
   },
