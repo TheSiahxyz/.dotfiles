@@ -443,7 +443,7 @@ EOF
     )
     [[ -z "${SELECTED_DIRS// }" ]] && return
     if [[ "$(echo "$SELECTED_DIRS" | wc -l)" -eq 1 ]]; then
-        if [[ -n "$TMUX" ]]; then
+        if [[ -n "$TMUX" || -n "$HERDR_WORKSPACE_ID" ]]; then
             opensessions "$SELECTED_DIRS"
         else
             cd "$SELECTED_DIRS" || return

@@ -14,6 +14,28 @@ get_session_name() {
 
 set -- $dirs
 
+# inside herdr: open workspaces instead of nesting tmux in the pane
+if [ -n "$HERDR_WORKSPACE_ID" ] && [ -z "$TMUX" ]; then
+  h=${HERDR_BIN_PATH:-herdr}
+  first_id=
+  for dir in $dirs; do
+    [ -d "$dir" ] || continue
+    name=$(basename "$dir")
+    id=$("$h" workspace list | jq -r --arg n "$name" 'first(.result.workspaces[] | select(.label == $n) | .workspace_id) // empty')
+    if [ -z "$id" ]; then
+      ids=$("$h" workspace create --cwd "$dir" --label "$name" --no-focus |
+        jq -r '.result | "\(.workspace.workspace_id) \(.root_pane.pane_id)"') || exit 1
+      id=${ids% *}
+      if [ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]; then
+        "$h" pane run "${ids#* }" "git status --porcelain" >/dev/null
+      fi
+    fi
+    first_id=${first_id:-$id}
+  done
+  [ -n "$first_id" ] && "$h" workspace focus "$first_id" >/dev/null
+  exit
+fi
+
 # handle session creation for multiple selected directories
 for dir in $dirs; do
   if [ -d "$dir" ]; then
