@@ -117,7 +117,7 @@ on-mode-changed = ['exec-and-forget /opt/homebrew/opt/sketchybar/bin/sketchybar 
     alt-ctrl-l = 'mode layout'
 
     # Super+q / Super+Shift+q: killclient / kill the other clients
-    alt-q = 'close'
+    alt-q = 'close --quit-if-last-window'
     alt-shift-q = 'close-all-windows-but-current'
 
     # Super+Ctrl+f: togglefullscr
