@@ -50,6 +50,12 @@ function detect-clipboard() {
     elif [ -n "${WAYLAND_DISPLAY:-}" ] && (( ${+commands[wl-copy]} )) && (( ${+commands[wl-paste]} )); then
         function clipcopy() { cat "${1:-/dev/stdin}" | wl-copy &>/dev/null &|; }
         function clippaste() { wl-paste --no-newline; }
+    elif [[ -n "$TMUX$HERDR_ENV$SSH_TTY" ]] && (( ${+commands[xclip]} )); then
+        # ~/.local/bin/xclip also reaches the local clipboard over ssh
+        function clipcopy() { cat "${1:-/dev/stdin}" | xclip -selection clipboard -in; }
+        function clippaste() {
+            if [[ -n "$DISPLAY" ]]; then xclip -out -selection clipboard; else tmux save-buffer -; fi
+        }
     elif [ -n "${DISPLAY:-}" ] && (( ${+commands[xsel]} )); then
         function clipcopy() { cat "${1:-/dev/stdin}" | xsel --clipboard --input; }
         function clippaste() { xsel --clipboard --output; }

@@ -1,0 +1,47 @@
+#!/bin/sh
+
+# xclip wrapper: also send copied text to the terminal (OSC 52), so copying over
+# ssh reaches the clipboard of the PC you are sitting at.
+# tmux and herdr keep the DISPLAY of the PC they were started on, so SSH_* alone
+# cannot tell where the user is: inside them, always send both.
+# Everything that is not a plain text copy from stdin goes to the real xclip.
+
+real=/usr/bin/xclip
+[ -n "$TMUX$HERDR_ENV$SSH_TTY" ] || exec "$real" "$@"
+
+clip= trim= want=
+for arg; do
+  if [ -n "$want" ]; then
+    case $arg in c*) clip=1 ;; esac
+    want=
+    continue
+  fi
+  case $arg in
+  -se*) want=1 ;;
+  -r | -rm*) trim=1 ;;
+  -i | -in | -q* | -si* | -verb*) ;;
+  *) exec "$real" "$@" ;; # output, targets, files, ...
+  esac
+done
+[ -n "$clip" ] || exec "$real" "$@"
+
+tmp=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/xclip.XXXXXX") || exit 1
+trap 'rm -f "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+cat >"$tmp"
+
+sent=
+# tmux drops sequences over 1 MB
+if [ "$(wc -c <"$tmp")" -lt 700000 ]; then
+  if [ -n "$trim" ]; then
+    data=$(printf '%s' "$(cat "$tmp")" | base64 | tr -d '\n')
+  else
+    data=$(base64 <"$tmp" | tr -d '\n')
+  fi
+  { printf '\033]52;c;%s\007' "$data" >/dev/tty; } 2>/dev/null && sent=1
+fi
+
+if [ -n "$DISPLAY" ] && [ -x "$real" ]; then
+  "$real" "$@" <"$tmp" && exit 0
+fi
+[ -n "$sent" ]
