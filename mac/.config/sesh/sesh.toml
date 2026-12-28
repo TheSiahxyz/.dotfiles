@@ -14,8 +14,8 @@ startup_command = "if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then 
 preview_command = "eza -glaa --icons --group-directories-first --color=always {}"
 
 [[session]]
-name = "code"
-path = "~"
+name = "bin"
+path = "~/.local/bin"
 # disable_startup_command = true
 
 [[session]]
