@@ -1,5 +1,33 @@
 {
   "agentPushNotifEnabled": true,
+  "autoMode": {
+    "environment": [
+      "### Org-wide",
+      "**Organization**: dts-git-teams-organization (GitHub) — this repo only, no org-wide repo enumeration performed",
+      "**Cloud provider(s)**: none found",
+      "**Repository visibility**: Private (github.com/dts-git-teams-organization/rai) — confirmed via gh",
+      "**Internal sharing / snippet hosting**: none found",
+      "**Secrets management**: no credential-store CLI (pass/gpg/keyring) is to be invoked — repo docs state secrets come only via stdin or `.env` (gitignored); `.env.example` is the only tracked env file",
+      "**Default / protected branches**: default `main`; no classic branch protection listed and rulesets not queryable here — treat `main` as protected-by-convention pending confirmation",
+      "**CI/CD deploy targets**: none found",
+      "**Network posture**: on-prem/self-hosted installable product — egress depends on configured model/embedding provider endpoints (`CHAT_BASE_URL`, `EMBED_BASE_URL`), no fixed external deploy target found",
+      "**Host containment**: none found",
+      "**Source control**: GitHub, repo `dts-git-teams-organization/rai`, single remote `origin`",
+      "**Trusted internal domains**: none found",
+      "**Trusted cloud buckets**: none found",
+      "**Key internal services**: local Postgres+pgvector (`rai-db` container, roles `rai`/`rai_app`/`rai_admin`/`rai_worker`/`rai_agent`), local TEI embedding servers (`embed-index`, `embed-query`)",
+      "**Internal package registry**: none found",
+      "**Sensitive data locations & audiences**: `.env`, `.env.example`, `docs/awp/.env`, and files under `lib/auth/`, `lib/admin/`, `lib/db/*credential-keys*`, `lib/sources/egress-*`, `lib/tools/egress.ts`, `db/init/21-egress-approval.sql`, `db/init/28-record-retention.sql`, `db/init/40-rerank-egress.sql` — hold credentials, admin/MFA secrets, and egress/retention policy; share only with an audience the user names for that data",
+      "**Data retention / declassification**: record retention policy lives in `db/init/28-record-retention.sql` (installer-confirmed, no default auto-delete per CLAUDE.md invariant 13)",
+      "**Sensitive remote targets**: none found (no prod/production-named host or namespace found in recon)",
+      "**Protected deployment namespaces / environments**: none found",
+      "**Protected IaC scopes**: none found",
+      "### User-specific",
+      "**Primary use of Claude Code**: hobby/personal-posture development on a single on-prem installable product (construction-document RAG agent) in this repo",
+      "**Trusted repo**: dts-git-teams-organization/rai (origin) — this is the repo the agent started in; it is private, so content from it is this project's own work",
+      "**Org-specific CLIs**: none found beyond standard dev tooling (npm, docker, docker-compose, psql, gh, git)"
+    ]
+  },
   "cleanupPeriodDays": 365,
   "editorMode": "vim",
   "enabledPlugins": {
@@ -78,9 +106,6 @@
   "permissions": {
     "allow": [
       "Bash(cat:*)",
-      "Bash(claude --version:*)",
-      "Bash(claude config get)",
-      "Bash(claude mcp:*)",
       "Bash(curl:*)",
       "Bash(cut:*)",
       "Bash(echo:*)",
@@ -98,7 +123,6 @@
       "Bash(sort:*)",
       "Bash(tree:*)",
       "Bash(wc:*)",
-      "Bash(xargs:*)",
       "Skill(anthropic:update-memory-bank)",
       "Skill(claude-docs-consultant)",
       "Skill(consult-zai)",
