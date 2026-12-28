@@ -34,7 +34,6 @@
     "clangd-lsp@claude-plugins-official": true,
     "code-review@claude-plugins-official": true,
     "context7@claude-plugins-official": true,
-    "ecc@ecc": true,
     "figma@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true,
     "github@claude-plugins-official": true,
@@ -56,14 +55,7 @@
     "NEXT_PUBLIC_APP_ENV": "development",
     "NODE_ENV": "development"
   },
-  "extraKnownMarketplaces": {
-    "ecc": {
-      "source": {
-        "source": "git",
-        "url": "https://github.com/affaan-m/ECC.git"
-      }
-    }
-  },
+  "extraKnownMarketplaces": {},
   "hooks": {
     "Notification": [
       {
