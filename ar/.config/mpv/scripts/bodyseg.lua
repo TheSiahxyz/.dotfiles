@@ -83,18 +83,25 @@ end
 -- PART_NAMES in src/bodyseg/mpv.py.
 local PARTS = { "Waist to knee", "Below knee", "Waist to thigh", "Lower body" }
 
--- Whether bodyseg made this chapter from a segment, also when another script saved and loaded it.
-local function is_own(chapter)
-    local title = chapter.title or ""
-    if not title:match(" start$") and not title:match(" end$") then
-        return false
-    end
+-- "Below knee (back+side) start" and the like.
+local function is_edge(title)
     for _, part in ipairs(PARTS) do
-        if title:sub(1, #part + 1) == part .. " " then
+        local rest = title:sub(1, #part) == part and title:sub(#part + 1):gsub("^ %([%a+]+%)", "")
+        if rest == " start" or rest == " end" then
             return true
         end
     end
     return false
+end
+
+-- Whether bodyseg made this chapter from segments, also when another script saved and loaded it.
+local function is_own(chapter)
+    for title in ((chapter.title or "") .. ", "):gmatch("(.-), ") do
+        if not is_edge(title) then
+            return false
+        end
+    end
+    return true
 end
 
 local function chapter_key(chapter)
@@ -378,21 +385,63 @@ for extension in ("mp4 m4v mov mkv webm ts mts m2ts avi flv wmv mpg mpeg 3gp ogv
 end
 
 -- Same names as slicing.lua: whole seconds, so that sorting by name keeps the order.
--- A clip that is already there is never replaced.
-local function clip_path(video, item, used)
+local function clip_name(video, item)
     local folder, name = utils.split_path(video)
     local stem, extension = name:match("^(.+)%.([^.]+)$")
+    local is_known = extension ~= nil and EXTENSIONS[extension:lower()] == true
     local base = string.format("%s%s_cut_%06d-%06d", folder, stem or name,
         math.floor(item.start + 0.5), math.floor(item.stop + 0.5))
-    if not extension or not EXTENSIONS[extension:lower()] then
-        extension = "mkv"
+    return base, is_known and extension or "mkv", is_known
+end
+
+local function link(from, to)
+    local made = mp.command_native({
+        name = "subprocess",
+        args = { "ln", "-T", "--", from, to },
+        playback_only = false,
+        capture_stderr = true,
+    })
+    return made and made.status == 0
+end
+
+-- Give the finished clip its name. A clip that is already there is never replaced, also when
+-- another mpv makes one at the same moment: linking fails if the name is taken.
+local function keep_clip(job)
+    local path, number = job.base .. "." .. job.extension, 2
+    while true do
+        if link(job.temporary, path) then
+            return os.remove(job.temporary)
+        elseif not utils.file_info(path) then
+            return os.rename(job.temporary, path) -- This disk has no hard links.
+        end
+        path, number = string.format("%s_%d.%s", job.base, number, job.extension), number + 1
     end
-    local path, number = base .. "." .. extension, 2
-    while used[path] or utils.file_info(path) do
-        path, number = string.format("%s_%d.%s", base, number, extension), number + 1
+end
+
+local function cut_command(job)
+    local command = {
+        "ffmpeg", "-nostdin", "-v", "error", "-y",
+        "-ss", string.format("%.3f", job.start), "-i", "file:" .. job.video,
+        "-t", string.format("%.3f", job.stop - job.start),
+        -- Cover art, timecode and chapter tracks would shift the time of the clip.
+        "-map", "0:V?", "-map", "0:a?",
+    }
+    local function add(...)
+        for _, option in ipairs({ ... }) do
+            command[#command + 1] = option
+        end
     end
-    used[path] = true
-    return path, folder, extension
+    -- The subtitles of an unknown file may not fit into mkv.
+    if job.is_known then
+        -- A subtitle that starts before the clip would shift its time, too.
+        add("-map", "0:s?", "-map", "0:t?", "-bsf:s", "noise=drop=lt(pts\\,0)")
+    end
+    add("-c", "copy", "-avoid_negative_ts", "make_zero")
+    if job.extension:lower() == "m4v" then
+        add("-f", "mp4") -- The default for this ending does not take HEVC.
+    end
+    add("file:" .. job.temporary)
+    return command
 end
 
 local function cut_next()
@@ -408,14 +457,7 @@ local function cut_next()
     running = job.temporary
     mp.command_native_async({
         name = "subprocess",
-        args = {
-            "ffmpeg", "-nostdin", "-v", "error", "-y",
-            "-ss", string.format("%.3f", job.start), "-i", "file:" .. job.video,
-            "-t", string.format("%.3f", job.stop - job.start),
-            -- Cover art, timecode and chapter tracks would shift the time of the clip.
-            "-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-c", "copy",
-            "-avoid_negative_ts", "make_zero", "file:" .. job.temporary,
-        },
+        args = cut_command(job),
         playback_only = false,
         capture_stdout = true,
         capture_stderr = true,
@@ -423,7 +465,7 @@ local function cut_next()
         running = nil
         local is_done = success and result.status == 0
         if is_done then
-            is_done, problem = os.rename(job.temporary, job.path)
+            is_done, problem = keep_clip(job)
         end
         if is_done then
             saved = saved + 1
@@ -435,7 +477,7 @@ local function cut_next()
         else
             failed = failed + 1
             os.remove(job.temporary)
-            mp.msg.error("Cannot cut " .. job.path .. ": " .. tostring(problem or result.stderr))
+            mp.msg.error("Cannot cut " .. job.base .. ": " .. tostring(problem or result.stderr))
         end
         cut_next()
     end)
@@ -446,7 +488,7 @@ local function cut_selected()
         mp.osd_message("Still cutting", 3)
         return
     end
-    local chosen, used, seen = selected_items(), {}, {}
+    local chosen, seen = selected_items(), {}
     if #chosen == 0 then
         mp.osd_message("Select segments first (Space)", 3)
         return
@@ -458,11 +500,12 @@ local function cut_selected()
             table.insert(seen[range], item)
         else
             seen[range] = { item }
-            local path, folder, extension = clip_path(list.video, item, used)
+            local base, extension, is_known = clip_name(list.video, item)
             queue[#queue + 1] = {
-                video = list.video, start = item.start, stop = item.stop, path = path,
-                items = seen[range],
-                temporary = string.format("%s.bodyseg-%d.%s", folder, utils.getpid(), extension),
+                video = list.video, start = item.start, stop = item.stop, items = seen[range],
+                base = base, extension = extension, is_known = is_known,
+                temporary = string.format("%s.bodyseg-%d.%s", utils.split_path(list.video),
+                    utils.getpid(), extension),
             }
         end
     end
