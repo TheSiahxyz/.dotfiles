@@ -1,9 +1,12 @@
--- Show the segments found by bodyseg as subtitles and chapters when an analysed video is opened.
+-- Show the segments found by bodyseg as subtitles and chapters when an analysed video is opened,
+-- and cut the ones chosen from a list (Alt+o) without re-encoding.
 -- Install: symlink this file into ~/.config/mpv/scripts/ (see README).
+
+local utils = require("mp.utils")
 
 local LABEL = "bodyseg segments"
 
--- bodyseg leaves a link to the result folder, named after the full path of the video
+-- bodyseg keeps the files for a video in a folder named after its full path
 -- (src/bodyseg/mpv.py).
 local function result_folder(video)
     local state = os.getenv("XDG_STATE_HOME")
@@ -13,15 +16,26 @@ local function result_folder(video)
     return state .. "/bodyseg/videos" .. video
 end
 
-local function exists(path)
+local function read(path)
     local file = io.open(path, "r")
+    local text = file and file:read("*a")
     if file then
         file:close()
     end
-    return file ~= nil
+    return text
 end
 
--- Resolve symlinked folders to the real path that bodyseg recorded. Returns nil for URLs and the like.
+-- The video must still be the file that was analysed, not another one put in its place.
+-- Results of older bodyseg versions do not say which file it was.
+local function is_same_video(video, source)
+    if not source then
+        return true
+    end
+    local info = utils.file_info(video)
+    return info ~= nil and source == string.format("%d %d", info.size, info.mtime)
+end
+
+-- Resolve symlinked folders to the real path that bodyseg recorded. Returns nil for URLs.
 local function real_path(path)
     local absolute = mp.command_native({ "normalize-path", path })
     if not absolute or absolute:sub(1, 1) ~= "/" then
@@ -37,18 +51,19 @@ local function real_path(path)
     return found and found.status == 0 and found.stdout:gsub("\n$", "") or nil
 end
 
-local function selected_or_loaded(subtitles)
+-- Whether a subtitle is selected, and the segments file if it was already given by hand.
+local function selected_or_loaded()
     local has_selected = false
     for _, track in ipairs(mp.get_property_native("track-list", {})) do
         if track.type == "sub" then
             has_selected = has_selected or track.selected
             local external = track["external-filename"]
-            if external and real_path(external) == subtitles then
-                return has_selected, true
+            if external and external:match("mpv%.srt$") then
+                return has_selected, external
             end
         end
     end
-    return has_selected, false
+    return has_selected, nil
 end
 
 local function add_subtitles(path, beside)
@@ -65,6 +80,12 @@ local function add_subtitles(path, beside)
     end
 end
 
+local own_chapters = {} -- the chapters made from the segments of this video
+
+local function chapter_key(chapter)
+    return string.format("%.3f %s", chapter.time, chapter.title or "")
+end
+
 local function add_chapters(path)
     local chapters = mp.get_property_native("chapter-list", {})
     local start
@@ -72,26 +93,401 @@ local function add_chapters(path)
         start = tonumber(line:match("^START=(%d+)")) or start
         local title = line:match("^title=(.*)")
         if title and start then
-            chapters[#chapters + 1] = { time = start / 1000, title = title }
+            local chapter = { time = start / 1000, title = title }
+            chapters[#chapters + 1] = chapter
+            own_chapters[chapter_key(chapter)] = true
         end
     end
     table.sort(chapters, function(a, b) return a.time < b.time end)
     mp.set_property_native("chapter-list", chapters)
 end
 
-mp.register_event("file-loaded", function()
-    local video = real_path(mp.get_property("path", ""))
-    if not video then
+-- The list of segments to cut -------------------------------------------------------------------
+
+local ROWS = 14
+local HELP = {
+    "Up/Down move   Enter go to   Space select   Ctrl+a select all",
+    "o start   O end: add   Ctrl+o add to the end of the video",
+    "Alt+n add a chapter (cut up to the next one)   Del remove added",
+    "x cut selected   Esc close",
+}
+
+local overlay = mp.create_osd_overlay("ass-events")
+local lists = {} -- what was selected and added, kept for each video until mpv quits
+local list = { items = {}, cursor = 1 }
+local is_loaded = false
+local is_open = false
+local queue, running, saved, failed = {}, nil, 0, 0
+
+local function clock(seconds)
+    local tenths = math.floor(seconds * 10 + 0.5)
+    local whole = math.floor(tenths / 10)
+    return string.format("%02d:%02d:%02d.%d", math.floor(whole / 3600),
+        math.floor(whole / 60) % 60, whole % 60, tenths % 10)
+end
+
+local function seconds_of(time)
+    local h, m, s, ms = time:match("(%d+):(%d+):(%d+),(%d+)")
+    return h * 3600 + m * 60 + s + ms / 1000
+end
+
+-- One subtitle is one segment (_subtitles in src/bodyseg/mpv.py).
+local function read_segments(path)
+    local items, start, stop = {}, nil, nil
+    for line in io.lines(path) do
+        local from, to = line:match("^([%d:,]+) %-%-> ([%d:,]+)")
+        local label = line:match("^{\\an7}(.-)  ")
+        if from then
+            start, stop = seconds_of(from), seconds_of(to)
+        elseif label and start then
+            local check = line:find("[check]", 1, true) and "  [check]" or ""
+            items[#items + 1] = { start = start, stop = stop, label = label .. check }
+        end
+    end
+    return items
+end
+
+local function selected_items()
+    local chosen = {}
+    for _, item in ipairs(list.items) do
+        if item.selected then
+            chosen[#chosen + 1] = item
+        end
+    end
+    return chosen
+end
+
+local function draw()
+    if not is_open then
         return
+    end
+    local width, height = mp.get_osd_size()
+    overlay.res_y = 720
+    overlay.res_x = height and height > 0 and 720 * width / height or 1280
+    local title = "Segments to cut: %d of %d selected"
+    local lines = { string.format(title, #selected_items(), #list.items) }
+    local first = math.max(1, math.min(list.cursor - math.floor(ROWS / 2), #list.items - ROWS + 1))
+    for number = first, math.min(#list.items, first + ROWS - 1) do
+        local item = list.items[number]
+        lines[#lines + 1] = string.format("%s{\\c&H%s&}%s %s ~ %s  %s{\\c&HFFFFFF&}",
+            number == list.cursor and "> " or "\\h\\h", item.selected and "80FF80" or "FFFFFF",
+            item.selected and "[x]" or "[\\h\\h]", clock(item.start), clock(item.stop), item.label)
+    end
+    if #list.items == 0 then
+        lines[#lines + 1] = "No segments. Add one with o and O."
+    end
+    if list.mark then
+        lines[#lines + 1] = "New segment starts at " .. clock(list.mark)
+    end
+    for _, help in ipairs(HELP) do
+        lines[#lines + 1] = "{\\fs18}" .. help
+    end
+    -- The right side, away from the segment text at the top left.
+    local x = math.max(10, overlay.res_x - 660)
+    local style = string.format("{\\an7\\pos(%d,40)\\fs24\\bord2\\q2}", x)
+    overlay.data = style .. table.concat(lines, "\\N{\\fs24}")
+    overlay:update()
+end
+
+local function move(step)
+    list.cursor = math.max(1, math.min(#list.items, list.cursor + step))
+    draw()
+end
+
+local function go_to_segment()
+    local item = list.items[list.cursor]
+    if item then
+        mp.commandv("seek", item.start, "absolute+exact")
+    end
+end
+
+local function toggle_selected()
+    local item = list.items[list.cursor]
+    if item then
+        item.selected = not item.selected
+        move(1)
+    end
+end
+
+local function toggle_all()
+    local select = #selected_items() < #list.items
+    for _, item in ipairs(list.items) do
+        item.selected = select
+    end
+    draw()
+end
+
+local function sort_items(current)
+    table.sort(list.items, function(a, b)
+        return a.start < b.start or a.start == b.start and a.stop < b.stop
+    end)
+    list.cursor = math.max(1, math.min(list.cursor, #list.items))
+    for number, item in ipairs(list.items) do
+        list.cursor = item == current and number or list.cursor
+    end
+end
+
+-- Every chapter that does not come from bodyseg is listed, up to the next such chapter.
+local function list_chapters()
+    if not is_loaded then
+        return
+    end
+    local current, known, items, chapters = list.items[list.cursor], {}, {}, {}
+    for _, item in ipairs(list.items) do
+        if item.chapter then
+            known[item.chapter] = item
+        else
+            items[#items + 1] = item
+        end
+    end
+    for _, chapter in ipairs(mp.get_property_native("chapter-list", {})) do
+        if not own_chapters[chapter_key(chapter)] then
+            chapters[#chapters + 1] = chapter
+        end
+    end
+    table.sort(chapters, function(a, b) return a.time < b.time end)
+    for number, chapter in ipairs(chapters) do
+        local following = chapters[number + 1]
+        local stop = following and following.time or mp.get_property_number("duration", 0)
+        if stop > chapter.time then
+            local key = chapter_key(chapter)
+            local item = known[key] or { chapter = key, start = chapter.time }
+            local title = (chapter.title or ""):gsub("[{}\\\n]", " ")
+            item.stop, item.label = stop, "Chapter: " .. title
+            items[#items + 1] = item
+        end
+    end
+    list.items = items
+    sort_items(current)
+    draw()
+end
+
+local function add_chapter()
+    local time = mp.get_property_number("time-pos")
+    if not time then
+        return
+    end
+    local chapters = mp.get_property_native("chapter-list", {})
+    chapters[#chapters + 1] = { time = time, title = "Added " .. clock(time) }
+    table.sort(chapters, function(a, b) return a.time < b.time end)
+    mp.set_property_native("chapter-list", chapters)
+    mp.osd_message("Chapter added at " .. clock(time), 2)
+end
+
+local function remove_chapter(key)
+    local rest = {}
+    for _, chapter in ipairs(mp.get_property_native("chapter-list", {})) do
+        if chapter_key(chapter) ~= key then
+            rest[#rest + 1] = chapter
+        end
+    end
+    mp.set_property_native("chapter-list", rest)
+end
+
+local function mark_start()
+    list.mark = mp.get_property_number("time-pos")
+    draw()
+end
+
+local function add_until(stop)
+    if not list.mark then
+        mp.osd_message("Set the start first (o)", 3)
+        return
+    end
+    if not stop or stop <= list.mark then
+        mp.osd_message("The end must be after the start", 3)
+        return
+    end
+    local added = { start = list.mark, stop = stop, label = "Added", selected = true, added = true }
+    list.items[#list.items + 1] = added
+    sort_items(added)
+    list.mark = nil
+    draw()
+end
+
+local function remove_added()
+    local item = list.items[list.cursor]
+    if item and item.added then
+        table.remove(list.items, list.cursor)
+        sort_items()
+        draw()
+    elseif item and item.chapter then
+        remove_chapter(item.chapter)
+    elseif item then
+        mp.osd_message("Segments found by bodyseg cannot be removed", 3)
+    end
+end
+
+-- Same names as slicing.lua: whole seconds, so that sorting by name keeps the order.
+local function clip_path(video, item, used)
+    local folder, name = utils.split_path(video)
+    local stem, extension = name:match("^(.+)%.([^.]+)$")
+    local base = string.format("%s%s_cut_%06d-%06d", folder, stem or name,
+        math.floor(item.start + 0.5), math.floor(item.stop + 0.5))
+    extension = extension or "mkv"
+    local path, number = base .. "." .. extension, 2
+    while used[path] do
+        path, number = string.format("%s_%d.%s", base, number, extension), number + 1
+    end
+    used[path] = true
+    return path, folder, extension
+end
+
+local function cut_next()
+    local job = table.remove(queue, 1)
+    if not job then
+        local problem = failed > 0 and string.format(", %d failed (see the console)", failed) or ""
+        mp.osd_message(string.format("Saved %d clips%s", saved, problem), 5)
+        saved, failed = 0, 0
+        return
+    end
+    mp.osd_message(string.format("Cutting... %d left", #queue + 1), 60)
+    -- Written under another name first, so that a failed cut never replaces a good clip.
+    running = job.temporary
+    mp.command_native_async({
+        name = "subprocess",
+        args = {
+            "ffmpeg", "-nostdin", "-v", "error", "-y",
+            "-ss", string.format("%.3f", job.start), "-i", "file:" .. job.video,
+            "-t", string.format("%.3f", job.stop - job.start),
+            "-map", "0", "-c", "copy", "-avoid_negative_ts", "make_zero", "file:" .. job.temporary,
+        },
+        playback_only = false,
+        capture_stdout = true,
+        capture_stderr = true,
+    }, function(success, result, problem)
+        running = nil
+        local is_done = success and result.status == 0
+        if is_done then
+            is_done, problem = os.rename(job.temporary, job.path)
+        end
+        if is_done then
+            saved = saved + 1
+        else
+            failed = failed + 1
+            os.remove(job.temporary)
+            mp.msg.error("Cannot cut " .. job.path .. ": " .. tostring(problem or result.stderr))
+        end
+        cut_next()
+    end)
+end
+
+local function cut_selected()
+    if running then
+        mp.osd_message("Still cutting", 3)
+        return
+    end
+    local chosen, used, seen = selected_items(), {}, {}
+    if #chosen == 0 then
+        mp.osd_message("Select segments first (Space)", 3)
+        return
+    end
+    for _, item in ipairs(chosen) do
+        -- Two body parts are often visible at exactly the same time.
+        local range = item.start .. "-" .. item.stop
+        if not seen[range] then
+            seen[range] = true
+            local path, folder, extension = clip_path(list.video, item, used)
+            queue[#queue + 1] = {
+                video = list.video, start = item.start, stop = item.stop, path = path,
+                temporary = string.format("%s.bodyseg-%d.%s", folder, utils.getpid(), extension),
+            }
+        end
+    end
+    cut_next()
+end
+
+-- These keys mean this only while the list is open.
+local KEYS = {
+    { "UP", function() move(-1) end, true },
+    { "DOWN", function() move(1) end, true },
+    { "PGUP", function() move(-ROWS) end, true },
+    { "PGDWN", function() move(ROWS) end, true },
+    { "ENTER", go_to_segment },
+    { "SPACE", toggle_selected },
+    { "ctrl+a", toggle_all },
+    { "o", mark_start },
+    { "O", function() add_until(mp.get_property_number("time-pos")) end },
+    { "ctrl+o", function() add_until(mp.get_property_number("duration")) end },
+    { "DEL", remove_added },
+    { "x", cut_selected },
+}
+
+local function close()
+    is_open = false
+    for _, key in ipairs(KEYS) do
+        mp.remove_key_binding("list-" .. key[1])
+    end
+    mp.remove_key_binding("list-ESC")
+    overlay:remove()
+end
+
+local function toggle_list()
+    if is_open then
+        close()
+        return
+    end
+    if not list.video then
+        mp.osd_message("Only local files can be cut", 3)
+        return
+    end
+    is_open = true
+    for _, key in ipairs(KEYS) do
+        mp.add_forced_key_binding(key[1], "list-" .. key[1], key[2], { repeatable = key[3] })
+    end
+    mp.add_forced_key_binding("ESC", "list-ESC", close)
+    draw()
+end
+
+mp.add_key_binding("alt+o", "cut-list", toggle_list)
+mp.add_key_binding("alt+n", "add-chapter", add_chapter)
+mp.observe_property("osd-dimensions", "native", draw)
+mp.observe_property("chapter-list", "native", list_chapters)
+-- The chapters of the next video must not change the list of this one.
+mp.register_event("start-file", function()
+    is_loaded, own_chapters = false, {}
+end)
+mp.register_event("shutdown", function()
+    if running then
+        os.remove(running)
+    end
+end)
+
+-- Opening a video -------------------------------------------------------------------------------
+
+-- The segments file of this video, after showing it. Returns nil if it was not analysed.
+local function show_segments(video)
+    local has_selected, given = selected_or_loaded()
+    if given then
+        return given
     end
     local folder = result_folder(video)
     local subtitles, chapters = folder .. "/mpv.srt", folder .. "/mpv-chapters.txt"
-    if not exists(subtitles) or not exists(chapters) then
+    if not is_same_video(video, read(folder .. "/source")) then
+        return nil
+    end
+    if not read(subtitles) or not read(chapters) then
+        return nil
+    end
+    add_subtitles(subtitles, has_selected)
+    add_chapters(chapters)
+    return subtitles
+end
+
+mp.register_event("file-loaded", function()
+    local video = real_path(mp.get_property("path", ""))
+    local segments = video and show_segments(video)
+    if not video then
+        list = { items = {}, cursor = 1 }
+        if is_open then
+            close()
+        end
         return
     end
-    local has_selected, is_loaded = selected_or_loaded(real_path(subtitles))
-    if not is_loaded then
-        add_subtitles(subtitles, has_selected)
-        add_chapters(chapters)
+    if not lists[video] then
+        local items = segments and read_segments(segments) or {}
+        lists[video] = { video = video, items = items, cursor = 1 }
     end
+    list, is_loaded = lists[video], true
+    list_chapters()
 end)
