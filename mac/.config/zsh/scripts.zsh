@@ -56,7 +56,7 @@ function cht() {
 ###########################################################################################
 ### --- CLAUDE --- ###
 # claude agent team: every teammate gets its own tmux pane
-# outside tmux (herdr included) it opens the "<parent>-<folder>-team" session, or returns to it while it is running
+# outside tmux (herdr included) it opens the "<folder>-team" session, or returns to it while it is running
 alias cldt='claude_team'
 alias cldtr='claude_team --resume'
 function claude_team() {
