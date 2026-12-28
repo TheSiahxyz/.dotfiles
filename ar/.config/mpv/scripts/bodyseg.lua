@@ -80,22 +80,48 @@ local function add_subtitles(path, beside)
     end
 end
 
-local own_chapters = {} -- the chapters made from the segments of this video
+-- PART_NAMES in src/bodyseg/mpv.py.
+local PARTS = { "Waist to knee", "Below knee", "Waist to thigh", "Lower body" }
+
+-- Whether bodyseg made this chapter from a segment, also when another script saved and loaded it.
+local function is_own(chapter)
+    local title = chapter.title or ""
+    if not title:match(" start$") and not title:match(" end$") then
+        return false
+    end
+    for _, part in ipairs(PARTS) do
+        if title:sub(1, #part + 1) == part .. " " then
+            return true
+        end
+    end
+    return false
+end
 
 local function chapter_key(chapter)
     return string.format("%.3f %s", chapter.time, chapter.title or "")
 end
 
-local function add_chapters(path)
-    local chapters = mp.get_property_native("chapter-list", {})
-    local start
+local function read_chapters(path)
+    local chapters, start = {}, nil
     for line in io.lines(path) do
         start = tonumber(line:match("^START=(%d+)")) or start
         local title = line:match("^title=(.*)")
         if title and start then
-            local chapter = { time = start / 1000, title = title }
+            chapters[#chapters + 1] = { time = start / 1000, title = title }
+        end
+    end
+    return chapters
+end
+
+-- Add the chapters that the video does not have yet.
+local function add_chapters(new)
+    local chapters, known = mp.get_property_native("chapter-list", {}), {}
+    for _, chapter in ipairs(chapters) do
+        known[chapter_key(chapter)] = true
+    end
+    for _, chapter in ipairs(new) do
+        if not known[chapter_key(chapter)] then
             chapters[#chapters + 1] = chapter
-            own_chapters[chapter_key(chapter)] = true
         end
     end
     table.sort(chapters, function(a, b) return a.time < b.time end)
@@ -219,12 +245,29 @@ end
 
 local function sort_items(current)
     table.sort(list.items, function(a, b)
-        return a.start < b.start or a.start == b.start and a.stop < b.stop
+        if a.start ~= b.start then
+            return a.start < b.start
+        elseif a.stop ~= b.stop then
+            return a.stop < b.stop
+        end
+        return a.label < b.label
     end)
     list.cursor = math.max(1, math.min(list.cursor, #list.items))
     for number, item in ipairs(list.items) do
         list.cursor = item == current and number or list.cursor
     end
+end
+
+local function shorten(title)
+    local count, short = 0, {}
+    for letter in title:gsub("[{}\\\n]", " "):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        count = count + 1
+        if count > 30 then
+            return table.concat(short) .. "..."
+        end
+        short[count] = letter
+    end
+    return table.concat(short)
 end
 
 -- Every chapter that does not come from bodyseg is listed, up to the next such chapter.
@@ -241,7 +284,7 @@ local function list_chapters()
         end
     end
     for _, chapter in ipairs(mp.get_property_native("chapter-list", {})) do
-        if not own_chapters[chapter_key(chapter)] then
+        if not is_own(chapter) then
             chapters[#chapters + 1] = chapter
         end
     end
@@ -252,8 +295,8 @@ local function list_chapters()
         if stop > chapter.time then
             local key = chapter_key(chapter)
             local item = known[key] or { chapter = key, start = chapter.time }
-            local title = (chapter.title or ""):gsub("[{}\\\n]", " ")
-            item.stop, item.label = stop, "Chapter: " .. title
+            item.stop, item.title = stop, chapter.title or ""
+            item.label = "Chapter: " .. shorten(item.title)
             items[#items + 1] = item
         end
     end
@@ -267,11 +310,21 @@ local function add_chapter()
     if not time then
         return
     end
-    local chapters = mp.get_property_native("chapter-list", {})
-    chapters[#chapters + 1] = { time = time, title = "Added " .. clock(time) }
-    table.sort(chapters, function(a, b) return a.time < b.time end)
-    mp.set_property_native("chapter-list", chapters)
+    add_chapters({ { time = time, title = "Added " .. clock(time) } })
     mp.osd_message("Chapter added at " .. clock(time), 2)
+end
+
+-- mpv forgets added chapters when another file is opened.
+local function restore_chapters()
+    local chapters = {}
+    for _, item in ipairs(list.items) do
+        if item.chapter then
+            chapters[#chapters + 1] = { time = item.start, title = item.title }
+        end
+    end
+    if #chapters > 0 then
+        add_chapters(chapters)
+    end
 end
 
 local function remove_chapter(key)
@@ -318,15 +371,24 @@ local function remove_added()
     end
 end
 
+-- Any other ending, as in "clip.mp4.part", does not tell ffmpeg which format to write.
+local EXTENSIONS = {}
+for extension in ("mp4 m4v mov mkv webm ts mts m2ts avi flv wmv mpg mpeg 3gp ogv"):gmatch("%S+") do
+    EXTENSIONS[extension] = true
+end
+
 -- Same names as slicing.lua: whole seconds, so that sorting by name keeps the order.
+-- A clip that is already there is never replaced.
 local function clip_path(video, item, used)
     local folder, name = utils.split_path(video)
     local stem, extension = name:match("^(.+)%.([^.]+)$")
     local base = string.format("%s%s_cut_%06d-%06d", folder, stem or name,
         math.floor(item.start + 0.5), math.floor(item.stop + 0.5))
-    extension = extension or "mkv"
+    if not extension or not EXTENSIONS[extension:lower()] then
+        extension = "mkv"
+    end
     local path, number = base .. "." .. extension, 2
-    while used[path] do
+    while used[path] or utils.file_info(path) do
         path, number = string.format("%s_%d.%s", base, number, extension), number + 1
     end
     used[path] = true
@@ -350,7 +412,9 @@ local function cut_next()
             "ffmpeg", "-nostdin", "-v", "error", "-y",
             "-ss", string.format("%.3f", job.start), "-i", "file:" .. job.video,
             "-t", string.format("%.3f", job.stop - job.start),
-            "-map", "0", "-c", "copy", "-avoid_negative_ts", "make_zero", "file:" .. job.temporary,
+            -- Cover art, timecode and chapter tracks would shift the time of the clip.
+            "-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-c", "copy",
+            "-avoid_negative_ts", "make_zero", "file:" .. job.temporary,
         },
         playback_only = false,
         capture_stdout = true,
@@ -363,6 +427,11 @@ local function cut_next()
         end
         if is_done then
             saved = saved + 1
+            -- So that pressing x again does not cut the same ones once more.
+            for _, item in ipairs(job.items) do
+                item.selected = false
+            end
+            draw()
         else
             failed = failed + 1
             os.remove(job.temporary)
@@ -385,11 +454,14 @@ local function cut_selected()
     for _, item in ipairs(chosen) do
         -- Two body parts are often visible at exactly the same time.
         local range = item.start .. "-" .. item.stop
-        if not seen[range] then
-            seen[range] = true
+        if seen[range] then
+            table.insert(seen[range], item)
+        else
+            seen[range] = { item }
             local path, folder, extension = clip_path(list.video, item, used)
             queue[#queue + 1] = {
                 video = list.video, start = item.start, stop = item.stop, path = path,
+                items = seen[range],
                 temporary = string.format("%s.bodyseg-%d.%s", folder, utils.getpid(), extension),
             }
         end
@@ -443,10 +515,8 @@ mp.add_key_binding("alt+o", "cut-list", toggle_list)
 mp.add_key_binding("alt+n", "add-chapter", add_chapter)
 mp.observe_property("osd-dimensions", "native", draw)
 mp.observe_property("chapter-list", "native", list_chapters)
--- The chapters of the next video must not change the list of this one.
-mp.register_event("start-file", function()
-    is_loaded, own_chapters = false, {}
-end)
+-- mpv empties the chapters while it closes a video. That must not change the list.
+mp.add_hook("on_unload", 50, function() is_loaded = false end)
 mp.register_event("shutdown", function()
     if running then
         os.remove(running)
@@ -470,7 +540,7 @@ local function show_segments(video)
         return nil
     end
     add_subtitles(subtitles, has_selected)
-    add_chapters(chapters)
+    add_chapters(read_chapters(chapters))
     return subtitles
 end
 
@@ -488,6 +558,8 @@ mp.register_event("file-loaded", function()
         local items = segments and read_segments(segments) or {}
         lists[video] = { video = video, items = items, cursor = 1 }
     end
-    list, is_loaded = lists[video], true
+    list = lists[video]
+    restore_chapters()
+    is_loaded = true
     list_chapters()
 end)
