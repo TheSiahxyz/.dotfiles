@@ -69,7 +69,7 @@ function claude_team() {
         echo "claude_team: tmux is required" >&2
         return 1
     fi
-    local name="${PWD:h:t}-${PWD:t}-team"
+    local name="${PWD:t}-team"
     env -u TMUX tmux new-session -A -s "${name//[.:]/_}" -c "$PWD" \
         -e CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 "${(j: :)${(@q)cmd}}"
 }
