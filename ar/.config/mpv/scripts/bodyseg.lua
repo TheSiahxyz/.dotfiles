@@ -164,7 +164,8 @@ local function seconds_of(time)
     return h * 3600 + m * 60 + s + ms / 1000
 end
 
--- One subtitle is one segment (_subtitles in src/bodyseg/mpv.py).
+-- One subtitle is one segment (_subtitles in src/bodyseg/mpv.py). The ones that need no check
+-- start selected.
 local function read_segments(path)
     local items, start, stop = {}, nil, nil
     for line in io.lines(path) do
@@ -173,8 +174,13 @@ local function read_segments(path)
         if from then
             start, stop = seconds_of(from), seconds_of(to)
         elseif label and start then
-            local check = line:find("[check]", 1, true) and "  [check]" or ""
-            items[#items + 1] = { start = start, stop = stop, label = label .. check }
+            local needs_check = line:find("[check]", 1, true) ~= nil
+            items[#items + 1] = {
+                start = start,
+                stop = stop,
+                label = label .. (needs_check and "  [check]" or ""),
+                selected = not needs_check,
+            }
         end
     end
     return items
@@ -277,6 +283,32 @@ local function shorten(title)
     return table.concat(short)
 end
 
+-- Take the segments of the newest analysis, and keep what was selected, added and chapters.
+local function refresh_segments(segments)
+    local current, known, items = list.items[list.cursor], {}, {}
+    for _, item in ipairs(list.items) do
+        if item.added or item.chapter then
+            items[#items + 1] = item
+        else
+            known[item.start .. "-" .. item.stop .. item.label] = item
+        end
+    end
+    for _, item in ipairs(segments) do
+        items[#items + 1] = known[item.start .. "-" .. item.stop .. item.label] or item
+    end
+    list.items = items
+    sort_items(current)
+end
+
+-- In mkv, mpv counts the time before the first frame, too.
+local function video_end()
+    local stop = mp.get_property_number("duration")
+    if stop and mp.get_property("file-format", ""):find("mkv", 1, true) then
+        stop = stop - math.max(0, mp.get_property_number("demuxer-start-time", 0))
+    end
+    return stop
+end
+
 -- Every chapter that does not come from bodyseg is listed, up to the next such chapter.
 local function list_chapters()
     if not is_loaded then
@@ -298,7 +330,7 @@ local function list_chapters()
     table.sort(chapters, function(a, b) return a.time < b.time end)
     for number, chapter in ipairs(chapters) do
         local following = chapters[number + 1]
-        local stop = following and following.time or mp.get_property_number("duration", 0)
+        local stop = following and following.time or video_end() or 0
         if stop > chapter.time then
             local key = chapter_key(chapter)
             local item = known[key] or { chapter = key, start = chapter.time }
@@ -384,12 +416,20 @@ for extension in ("mp4 m4v mov mkv webm ts mts m2ts avi flv wmv mpg mpeg 3gp ogv
     EXTENSIONS[extension] = true
 end
 
+-- A file name holds 255 bytes. This leaves room for the times, a number and the ending.
+local MAX_STEM_BYTES = 215
+
 -- Same names as slicing.lua: whole seconds, so that sorting by name keeps the order.
 local function clip_name(video, item)
     local folder, name = utils.split_path(video)
     local stem, extension = name:match("^(.+)%.([^.]+)$")
     local is_known = extension ~= nil and EXTENSIONS[extension:lower()] == true
-    local base = string.format("%s%s_cut_%06d-%06d", folder, stem or name,
+    stem = stem or name
+    if #stem > MAX_STEM_BYTES then
+        -- Do not cut a letter of several bytes in two.
+        stem = stem:sub(1, MAX_STEM_BYTES + 1):match("^(.*)[%z\1-\127\194-\244][\128-\191]*$")
+    end
+    local base = string.format("%s%s_cut_%06d-%06d", folder, stem,
         math.floor(item.start + 0.5), math.floor(item.stop + 0.5))
     return base, is_known and extension or "mkv", is_known
 end
@@ -418,11 +458,58 @@ local function keep_clip(job)
     end
 end
 
-local function cut_command(job)
+-- ffmpeg goes to the next keyframe instead of the previous one in these.
+local SEEKS_LATE = { ts = true, mts = true, m2ts = true, mpg = true, mpeg = true }
+local KEYFRAME_SEARCH_SECONDS = { 10, 120 }
+local SEEK_MARGIN_SECONDS = 1
+
+-- Calls done with the time of the last keyframe up to the start, or nil if it is not known.
+local function find_keyframe(job, done, attempt)
+    attempt = attempt or 1
+    local span = KEYFRAME_SEARCH_SECONDS[attempt]
+    if not SEEKS_LATE[job.extension:lower()] or not span then
+        done(nil)
+        return
+    end
+    local origin = job.origin
+    local from = math.max(0, job.start - span) + origin
+    mp.command_native_async({
+        name = "subprocess",
+        args = {
+            "ffprobe", "-v", "error", "-select_streams", "V:0",
+            "-read_intervals", string.format("%.3f%%%.3f", from, job.start + origin + 1),
+            "-show_entries", "packet=pts_time,dts_time,flags", "-of", "compact=p=0",
+            "file:" .. job.video,
+        },
+        playback_only = false,
+        capture_stdout = true,
+        capture_stderr = true,
+    }, function(success, result)
+        local found
+        for line in (success and result.stdout or ""):gmatch("[^\n]+") do
+            local shown = tonumber(line:match("pts_time=([%d.]+)"))
+            local decoded = tonumber(line:match("dts_time=([%d.]+)")) or shown
+            -- Many pictures in mpg have no time to be shown at. It is a little after decoding.
+            shown = shown or decoded and decoded + 0.1
+            if shown and line:find("flags=K", 1, true) and shown - origin <= job.start + 0.001 then
+                found = math.max(found or 0, decoded - origin)
+            end
+        end
+        if found then
+            done(found)
+        else
+            find_keyframe(job, done, attempt + 1)
+        end
+    end)
+end
+
+local function cut_command(job, keyframe)
+    local start = keyframe or job.start
+    local read_from = keyframe and math.max(0, keyframe - SEEK_MARGIN_SECONDS) or start
     local command = {
         "ffmpeg", "-nostdin", "-v", "error", "-y",
-        "-ss", string.format("%.3f", job.start), "-i", "file:" .. job.video,
-        "-t", string.format("%.3f", job.stop - job.start),
+        "-ss", string.format("%.3f", read_from), "-i", "file:" .. job.video,
+        "-t", string.format("%.3f", job.stop - start),
         -- Cover art, timecode and chapter tracks would shift the time of the clip.
         "-map", "0:V?", "-map", "0:a?",
     }
@@ -430,6 +517,10 @@ local function cut_command(job)
         for _, option in ipairs({ ... }) do
             command[#command + 1] = option
         end
+    end
+    if keyframe then
+        -- Leave out everything before the keyframe.
+        add("-ss", string.format("%.3f", math.max(0, start - read_from - 0.005)))
     end
     -- The subtitles of an unknown file may not fit into mkv.
     if job.is_known then
@@ -444,20 +535,12 @@ local function cut_command(job)
     return command
 end
 
-local function cut_next()
-    local job = table.remove(queue, 1)
-    if not job then
-        local problem = failed > 0 and string.format(", %d failed (see the console)", failed) or ""
-        mp.osd_message(string.format("Saved %d clips%s", saved, problem), 5)
-        saved, failed = 0, 0
-        return
-    end
-    mp.osd_message(string.format("Cutting... %d left", #queue + 1), 60)
-    -- Written under another name first, so that a failed cut never replaces a good clip.
-    running = job.temporary
+local cut_next
+
+local function run_ffmpeg(job, keyframe)
     mp.command_native_async({
         name = "subprocess",
-        args = cut_command(job),
+        args = cut_command(job, keyframe),
         playback_only = false,
         capture_stdout = true,
         capture_stderr = true,
@@ -466,6 +549,8 @@ local function cut_next()
         local is_done = success and result.status == 0
         if is_done then
             is_done, problem = keep_clip(job)
+        elseif success and result.error_string == "init" then
+            problem = "ffmpeg cannot be started. Is it installed?"
         end
         if is_done then
             saved = saved + 1
@@ -481,6 +566,20 @@ local function cut_next()
         end
         cut_next()
     end)
+end
+
+cut_next = function()
+    local job = table.remove(queue, 1)
+    if not job then
+        local problem = failed > 0 and string.format(", %d failed (see the console)", failed) or ""
+        mp.osd_message(string.format("Saved %d clips%s", saved, problem), 5)
+        saved, failed = 0, 0
+        return
+    end
+    mp.osd_message(string.format("Cutting... %d left", #queue + 1), 60)
+    -- Written under another name first, so that a failed cut never replaces a good clip.
+    running = job.temporary
+    find_keyframe(job, function(keyframe) run_ffmpeg(job, keyframe) end)
 end
 
 local function cut_selected()
@@ -504,6 +603,7 @@ local function cut_selected()
             queue[#queue + 1] = {
                 video = list.video, start = item.start, stop = item.stop, items = seen[range],
                 base = base, extension = extension, is_known = is_known,
+                origin = mp.get_property_number("demuxer-start-time", 0),
                 temporary = string.format("%s.bodyseg-%d.%s", utils.split_path(list.video),
                     utils.getpid(), extension),
             }
@@ -523,7 +623,7 @@ local KEYS = {
     { "ctrl+a", toggle_all },
     { "o", mark_start },
     { "O", function() add_until(mp.get_property_number("time-pos")) end },
-    { "ctrl+o", function() add_until(mp.get_property_number("duration")) end },
+    { "ctrl+o", function() add_until(video_end()) end },
     { "DEL", remove_added },
     { "x", cut_selected },
 }
@@ -597,11 +697,13 @@ mp.register_event("file-loaded", function()
         end
         return
     end
-    if not lists[video] then
-        local items = segments and read_segments(segments) or {}
-        lists[video] = { video = video, items = items, cursor = 1 }
-    end
+    lists[video] = lists[video] or { video = video, items = {}, cursor = 1 }
     list = lists[video]
+    refresh_segments(segments and read_segments(segments) or {})
+    if SEEKS_LATE[(video:match("%.([^.]+)$") or ""):lower()] then
+        -- Without this, Enter goes to the next keyframe after the segment starts.
+        mp.set_property("file-local-options/hr-seek-demuxer-offset", 5)
+    end
     restore_chapters()
     is_loaded = true
     list_chapters()
