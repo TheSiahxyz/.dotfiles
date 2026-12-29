@@ -44,35 +44,73 @@ enqueue() {
         script -qefc "stty cols 100; exec $command" /dev/null >/dev/null 2>&1 </dev/null
 }
 
+# The ids and videos of the jobs in a state, first to last.
+# A job is listed as "id state output ... [video]script ...".
+jobs_in() { tsp -l | sed -nE "s/^([0-9]+) +$1 [^[]*\[(.*)\]script .*/\1\t\2/p"; }
+
+# Written to the log of a stopped job, as script(1) ends with 0 even then.
+stopped_mark="Stopped with --stop"
+
+# Stop a running job.
+stop() {
+    tsp -k "$1" && tsp -w "$1"
+    printf '\n%s\n' "$stopped_mark" >>"$(tsp -o "$1")"
+}
+
+# The last line that a job printed.
+last_words() { tr '\r' '\n' <"$(tsp -o "$1")" | grep '[^[:space:]]' | tail -n 1; }
+
+print_queue() {
+    local id video words waiting shown room
+    echo "DONE (last 5)"
+    jobs_in finished | tail -n 5 | while IFS=$'\t' read -r id video; do
+        words="$(last_words "$id")"
+        if [[ $words == "$stopped_mark" ]]; then
+            echo "  stopped  $video"
+        elif [[ $(tsp -i "$id" | head -n 1) == *"exit code 0" ]]; then
+            echo "  ok       $video"
+        else
+            printf '  failed   %s\n           %s\n' "$video" "$words"
+        fi
+    done
+    mapfile -t waiting < <(jobs_in queued | cut -f 2-)
+    # Leave room for the other lists and the progress.
+    room=$(($(tput lines 2>/dev/null || echo 40) - 24))
+    shown=$((room > 5 ? room : 5))
+    printf '\nWAITING (%d)\n' "${#waiting[@]}"
+    ((${#waiting[@]})) && printf '  %s\n' "${waiting[@]:0:shown}"
+    ((${#waiting[@]} > shown)) && echo "  ... and $((${#waiting[@]} - shown)) more"
+    printf '\nRUNNING\n'
+    video="$(jobs_in running | cut -f 2-)"
+    echo "  ${video:-nothing}"
+}
+
 show_queue() {
-    [[ -t 0 && -t 1 ]] && clear
-    # A job is listed as "id state output ... [video]script ..."; keep the state and the video.
-    tsp -l | sed -nE 's/^[0-9]+ +([a-z]+) [^[]*\[(.*)\]script .*/\1\t\2/p' |
-        # Of the finished ones only the latest.
-        awk '$1 == "finished" {done[++n] = $0; next} {print} END {for (i = (n > 5 ? n - 4 : 1); i <= n; i++) print done[i]}'
-    local id key='' follower='' leave=''
-    id="$(running_job)"
-    echo
-    [[ -z $id ]] && echo "Nothing is running."
-    if [[ ! -t 0 ]]; then
-        [[ -n $id ]] && tsp -c "$id"
+    local id key='' follower='' leave='' state='' seen=none
+    if [[ ! -t 0 || ! -t 1 ]]; then
+        print_queue
         return
-    fi
-    echo ">> Press q to go back.${id:+ The analysis keeps running.} <<"
-    echo
-    if [[ -n $id ]]; then
-        tsp -c "$id" </dev/null &
-        follower=$!
     fi
     trap 'leave=1' INT
     until [[ -n $leave || $key == [qQ] ]]; do
-        read -rsn 1 -t 1 key
-        if [[ -n $follower ]] && ! kill -0 "$follower" 2>/dev/null; then
+        state="$(tsp -l | awk '{print $1, $2}')"
+        if [[ $state != "$seen" ]]; then
+            # Something was added, started or ended: draw it all again.
+            seen="$state"
+            [[ -n $follower ]] && kill "$follower" 2>/dev/null && wait "$follower" 2>/dev/null
             follower=''
-            printf '\n>> This one has ended. Press q to go back. <<\n'
+            clear
+            print_queue
+            id="$(running_job)"
+            printf '\n>> Press q to go back.%s <<\n\n' "${id:+ The analysis keeps running.}"
+            if [[ -n $id ]]; then
+                tsp -c "$id" </dev/null 2>/dev/null &
+                follower=$!
+            fi
         fi
+        read -rsn 1 -t 1 key
     done
-    [[ -n $follower ]] && kill "$follower" && wait "$follower" 2>/dev/null
+    [[ -n $follower ]] && kill "$follower" 2>/dev/null && wait "$follower" 2>/dev/null
     echo
 }
 
@@ -81,16 +119,16 @@ stop_job() {
     id="$(running_job)"
     [[ -z $id ]] && echo "Nothing is running." && return
     mapfile -t waiting < <(tsp -l | awk '$2 == "queued" {print $1}')
-    echo "Running: $(tsp -l | sed -nE "s/^$id +[^[]*\[(.*)\]script .*/\1/p")"
+    echo "Running: $(jobs_in running | cut -f 2-)"
     echo "Waiting: ${#waiting[@]}"
     read -rp "Stop? [y = this one, a = this one and all waiting, N = no] " answer
     case "$answer" in
     [aA]*)
         # The waiting ones first, or the next would start.
         for job in "${waiting[@]}"; do tsp -r "$job"; done
-        tsp -k "$id" && echo "Stopped, and removed ${#waiting[@]} waiting."
+        stop "$id" && echo "Stopped, and removed ${#waiting[@]} waiting."
         ;;
-    [yY]*) tsp -k "$id" && echo "Stopped." ;;
+    [yY]*) stop "$id" && echo "Stopped." ;;
     esac
 }
 
@@ -118,7 +156,7 @@ report() {
     if ((status == 0)); then
         notify-send "✅ bodyseg: $(($(wc -l <"$result/segments.csv") - 1)) segments" "$name"
     else
-        reason="$(tr '\r' '\n' <"$(tsp -o "$(running_job)")" | grep '[^[:space:]]' | tail -n 1)"
+        reason="$(last_words "$(running_job)")"
         notify-send -u critical "❌ bodyseg failed" "$name"$'\n'"$reason"
     fi
 }
