@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Find the parts of videos where the lower body is visible (see README.md in the project).
+
+project="${BODYSEG_PROJECT:-$HOME/Private/repos/but}"
+
+# Used unless the same option is given on the command line.
+defaults=(--people 1 --min-confidence 0.7 --max-gap 10 --min-length 20)
+default_parts=(--part thigh)
+default_views=(--view front --view back --view side)
+
+usage() {
+    cat <<EOF
+Usage: ${0##*/} [options] video...
+
+Without options it runs with:
+  ${default_parts[*]} ${default_views[*]}
+  ${defaults[*]}
+
+Options replace these, for example:
+  ${0##*/} video.mp4                       find segments
+  ${0##*/} video.mp4 --view back           only the back view
+  ${0##*/} video.mp4 --min-length 5        keep segments of 5 seconds or more
+  ${0##*/} video.mp4 --fresh               analyse again from the start (slow)
+  ${0##*/} video.mp4 --cut                 also save every segment as a clip
+
+Results: $project/output/<video name>/
+All options: ${0##*/} --help-all
+EOF
+}
+
+videos=() options=()
+while (($#)); do
+    case "$1" in
+    -h | --help) usage && exit ;;
+    --help-all) exec uv run --project "$project" bodyseg --help ;;
+    --) shift && videos+=("$@") && break ;;
+    --part | --part=*) default_parts=() ;;&
+    --view | --view=*) default_views=() ;;&
+    --*=* | --fresh | --cut | --annotate | --any-pose | --no-any-pose) options+=("$1") ;;
+    --*)
+        # Every other option takes a value.
+        options+=("$1")
+        (($# > 1)) && shift && options+=("$1")
+        ;;
+    *) videos+=("$1") ;;
+    esac
+    shift
+done
+
+if ((${#videos[@]} == 0)); then
+    usage >&2
+    exit 2
+fi
+
+trap 'exit 130' INT
+status=0
+for video in "${videos[@]}"; do
+    ((${#videos[@]} > 1)) && printf '\n== %s\n' "$video"
+    name="${video##*/}"
+    uv run --project "$project" bodyseg --out "$project/output/${name%.*}" "${defaults[@]}" \
+        "${default_parts[@]}" "${default_views[@]}" "${options[@]}" -- "$video" || status=$?
+done
+exit "$status"
