@@ -199,10 +199,6 @@
     ]
   },
   "skipDangerousModePermissionPrompt": true,
-  "statusLine": {
-    "command": "$CLAUDE_CONFIG_DIR/statuslines/statusline.sh",
-    "type": "command"
-  },
   "switchModelsOnFlag": true,
   "theme": "dark",
   "tui": "fullscreen"
