@@ -3,6 +3,8 @@
 
 project="${BODYSEG_PROJECT:-$HOME/Private/repos/but}"
 
+video_endings='mp4|m4v|mkv|webm|avi|mov|flv|wmv|mpg|mpeg|m2ts|mts|ts|3gp|ogv|rmvb'
+
 # Used unless the same option is given on the command line.
 defaults=(--people 1 --min-confidence 0.7 --max-gap 10 --min-length 20)
 default_parts=(--part thigh)
@@ -12,6 +14,25 @@ default_views=(--view front --view back --view side)
 # they never hold up the downloads in the normal queue.
 export TS_SOCKET="${XDG_RUNTIME_DIR:-/tmp}/bodyseg-$UID.tsp"
 
+# The queue is kept by task-spooler.
+need_queue() {
+    command -v tsp >/dev/null && return
+    echo "tsp (task-spooler) is needed for the background queue." >&2
+    exit 1
+}
+
+# The videos in a folder and the folders below it, in natural order. Hidden ones are left out.
+videos_in() {
+    local file
+    find -L "$1" -regextype posix-extended -mindepth 1 -name '.*' -prune -o \
+        -type f -iregex ".*\.($video_endings)" -print0 | sort -zV |
+        while IFS= read -rd '' file; do
+            # TypeScript files end in .ts too.
+            [[ ${file,,} == *.ts && $(file -bL --mime-type -- "$file") == text/* ]] && continue
+            printf '%s\0' "$file"
+        done
+}
+
 running_job() { tsp -l | awk '$2 == "running" {print $1; exit}'; }
 
 # Queue one video. script(1) gives the job a terminal, so its progress is logged too.
@@ -19,30 +40,76 @@ enqueue() {
     local video="$1" command
     shift
     printf -v command '%q ' "$(realpath -- "$0")" --notify "$@" -- "$video"
-    SHELL=/bin/bash setsid -w tsp -L "${video##*/}" \
+    SHELL=/bin/bash setsid -w tsp -B -L "${video##*/}" \
         script -qefc "stty cols 100; exec $command" /dev/null >/dev/null 2>&1 </dev/null
 }
 
 show_queue() {
+    [[ -t 0 && -t 1 ]] && clear
     # A job is listed as "id state output ... [video]script ..."; keep the state and the video.
-    tsp -l | sed -nE 's/^[0-9]+ +([a-z]+) .*\[(.*)\]script .*/\1\t\2/p'
-    local id
+    tsp -l | sed -nE 's/^[0-9]+ +([a-z]+) [^[]*\[(.*)\]script .*/\1\t\2/p' |
+        # Of the finished ones only the latest.
+        awk '$1 == "finished" {done[++n] = $0; next} {print} END {for (i = (n > 5 ? n - 4 : 1); i <= n; i++) print done[i]}'
+    local id key='' follower='' leave=''
     id="$(running_job)"
-    [[ -z $id ]] && echo "Nothing is running." && return
-    echo "Ctrl+C closes this view; the analysis goes on."
     echo
-    # lf would show the status of an interrupted command as an error.
-    trap 'exit 0' INT
-    tsp -c "$id"
+    [[ -z $id ]] && echo "Nothing is running."
+    if [[ ! -t 0 ]]; then
+        [[ -n $id ]] && tsp -c "$id"
+        return
+    fi
+    echo ">> Press q to go back.${id:+ The analysis keeps running.} <<"
+    echo
+    if [[ -n $id ]]; then
+        tsp -c "$id" </dev/null &
+        follower=$!
+    fi
+    trap 'leave=1' INT
+    until [[ -n $leave || $key == [qQ] ]]; do
+        read -rsn 1 -t 1 key
+        if [[ -n $follower ]] && ! kill -0 "$follower" 2>/dev/null; then
+            follower=''
+            printf '\n>> This one has ended. Press q to go back. <<\n'
+        fi
+    done
+    [[ -n $follower ]] && kill "$follower" && wait "$follower" 2>/dev/null
+    echo
 }
 
 stop_job() {
-    local id answer
+    local id answer waiting job
     id="$(running_job)"
     [[ -z $id ]] && echo "Nothing is running." && return
-    tsp -l | awk -v id="$id" '$1 == id'
-    read -rp "Stop this one? [y/N] " answer
-    [[ $answer == [yY]* ]] && tsp -k "$id" && echo "Stopped."
+    mapfile -t waiting < <(tsp -l | awk '$2 == "queued" {print $1}')
+    echo "Running: $(tsp -l | sed -nE "s/^$id +[^[]*\[(.*)\]script .*/\1/p")"
+    echo "Waiting: ${#waiting[@]}"
+    read -rp "Stop? [y = this one, a = this one and all waiting, N = no] " answer
+    case "$answer" in
+    [aA]*)
+        # The waiting ones first, or the next would start.
+        for job in "${waiting[@]}"; do tsp -r "$job"; done
+        tsp -k "$id" && echo "Stopped, and removed ${#waiting[@]} waiting."
+        ;;
+    [yY]*) tsp -k "$id" && echo "Stopped." ;;
+    esac
+}
+
+# The result folder of a video. A video that shares its name with another one gets
+# "name (2)" and so on, so that neither overwrites the results or clips of the other.
+result_folder() {
+    local video="$1" stem="$2" folder number=1 owner
+    folder="$project/output/$stem"
+    video="$(realpath -m -- "$video")"
+    while [[ -f $folder/video-path ]]; do
+        owner="$(<"$folder/video-path")"
+        # A folder whose video was moved or deleted is taken over.
+        [[ $owner == "$video" || ! -e $owner ]] && break
+        folder="$project/output/$stem ($((++number)))"
+    done
+    if [[ -e $video ]]; then
+        mkdir -p -- "$folder" && printf '%s\n' "$video" >"$folder/video-path"
+    fi
+    printf '%s\n' "$folder"
 }
 
 # Tell how the job for a video ended.
@@ -58,7 +125,7 @@ report() {
 
 usage() {
     cat <<EOF
-Usage: ${0##*/} [options] video...
+Usage: ${0##*/} [options] video|folder...
 
 Without options it runs with:
   ${default_parts[*]} ${default_views[*]}
@@ -66,6 +133,7 @@ Without options it runs with:
 
 Options replace these, for example:
   ${0##*/} video.mp4                       find segments
+  ${0##*/} folder                          every video in it and in the folders below
   ${0##*/} video.mp4 --view back           only the back view
   ${0##*/} video.mp4 --min-length 5        keep segments of 5 seconds or more
   ${0##*/} video.mp4 --fresh               analyse again from the start (slow)
@@ -74,56 +142,105 @@ Options replace these, for example:
 In the background (one video at a time, a notification tells when it is done):
   ${0##*/} --background video.mp4          queue it and return at once
   ${0##*/} --queue                         watch the progress
-  ${0##*/} --stop                          stop the one that is running
+  ${0##*/} --stop                          stop the running one, or all of them
 
 Results: $project/output/<video name>/
 All options: ${0##*/} --help-all
 EOF
 }
 
-videos=() options=() background='' notify=''
-while (($#)); do
-    case "$1" in
-    -h | --help) usage && exit ;;
-    --queue) show_queue && exit ;;
-    --stop) stop_job && exit ;;
-    --background) background=1 ;;
-    --notify) notify=1 ;;
-    --help-all) exec uv run --project "$project" bodyseg --help ;;
-    --) shift && videos+=("$@") && break ;;
-    --part | --part=*) default_parts=() ;;&
-    --view | --view=*) default_views=() ;;&
-    --*=* | --fresh | --cut | --annotate | --any-pose | --no-any-pose) options+=("$1") ;;
-    --*)
-        # Every other option takes a value.
-        options+=("$1")
-        (($# > 1)) && shift && options+=("$1")
-        ;;
-    *) videos+=("$1") ;;
-    esac
-    shift
-done
-
-if ((${#videos[@]} == 0)); then
-    usage >&2
-    exit 2
-fi
-
-if [[ -n $background ]]; then
-    for video in "${videos[@]}"; do
-        enqueue "$video" "${options[@]}" || exit
-        echo "Queued: ${video##*/}"
+# A function is read whole before it runs, so editing this file does not disturb a running job.
+main() {
+    local videos=() options=() background='' notify='' video name stem out result status
+    local given found path
+    local -A seen=()
+    while (($#)); do
+        case "$1" in
+        -h | --help) usage && exit ;;
+        # These end here, whatever their last command returned.
+        --queue) need_queue && show_queue; exit 0 ;;
+        --stop) need_queue && stop_job; exit 0 ;;
+        --background) background=1 ;;
+        --notify) notify=1 ;;
+        --help-all) exec uv run --project "$project" bodyseg --help ;;
+        --) shift && videos+=("$@") && break ;;
+        --part | --part=*) default_parts=() ;;&
+        --view | --view=*) default_views=() ;;&
+        --*=* | --fresh | --cut | --annotate | --any-pose | --no-any-pose) options+=("$1") ;;
+        --*)
+            # Every other option takes a value.
+            options+=("$1")
+            (($# > 1)) && shift && options+=("$1")
+            ;;
+        *) videos+=("$1") ;;
+        esac
+        shift
     done
-    exit
-fi
 
-trap 'exit 130' INT
-status=0
-for video in "${videos[@]}"; do
-    ((${#videos[@]} > 1)) && printf '\n== %s\n' "$video"
-    name="${video##*/}"
-    uv run --project "$project" bodyseg --out "$project/output/${name%.*}" "${defaults[@]}" \
-        "${default_parts[@]}" "${default_views[@]}" "${options[@]}" -- "$video" || status=$?
-    [[ -n $notify ]] && report "$name" "$project/output/${name%.*}" "$status"
-done
-exit "$status"
+    if ((${#videos[@]} == 0)); then
+        usage >&2
+        exit 2
+    fi
+
+    # Folders stand for the videos in them. Each video is taken once.
+    given=("${videos[@]}") videos=()
+    for path in "${given[@]}"; do
+        found=("$path")
+        if [[ -d $path ]]; then
+            mapfile -d '' -t found < <(videos_in "$path")
+            ((${#found[@]})) || echo "No videos in: $path" >&2
+        fi
+        for video in "${found[@]}"; do
+            name="$(realpath -m -- "$video")"
+            [[ -n ${seen[$name]} ]] && continue
+            seen[$name]=1
+            videos+=("$video")
+        done
+    done
+    ((${#videos[@]})) || exit 1
+
+    if [[ -n $background ]]; then
+        need_queue
+        for video in "${videos[@]}"; do
+            if ! enqueue "$video" "${options[@]}"; then
+                echo "Cannot queue: ${video##*/}" >&2
+                exit 1
+            fi
+        done
+        # lf shows only the last line.
+        if ((${#videos[@]} == 1)); then
+            echo "Queued: ${videos[0]##*/}"
+        else
+            echo "Queued ${#videos[@]} videos"
+        fi
+        exit
+    fi
+
+    # The folder given with --out is where the results are.
+    out=''
+    set -- "${options[@]}"
+    while (($#)); do
+        case "$1" in
+        --out=*) out="${1#--out=}" ;;
+        --out) (($# > 1)) && out="$2" ;;
+        esac
+        shift
+    done
+
+    trap 'exit 130' INT
+    status=0
+    for video in "${videos[@]}"; do
+        ((${#videos[@]} > 1)) && printf '\n== %s\n' "$video"
+        name="${video##*/}"
+        # Like bodyseg itself: ".mp4" and "video." have no ending to take off.
+        stem="${name%.*}"
+        [[ -z $stem || $name == *. ]] && stem="$name"
+        result="${out:-$(result_folder "$video" "$stem")}"
+        uv run --project "$project" bodyseg --out "$result" "${defaults[@]}" \
+            "${default_parts[@]}" "${default_views[@]}" "${options[@]}" -- "$video" || status=$?
+        [[ -n $notify ]] && report "$name" "$result" "$status"
+    done
+    exit "$status"
+}
+
+main "$@"

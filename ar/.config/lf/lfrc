@@ -533,7 +533,8 @@ sys.stdout.buffer.write(b"\n".join(v for _, v in dec) + (b"\n" if dec else b""))
 }}
 
 # Bodyseg
-# Find lower-body segments in the selected videos (or the one under the cursor).
+# Find lower-body segments in the selected videos and folders (or the one under the
+# cursor). A folder stands for every video in it and in the folders below.
 # Runs in the background, one video at a time. Arguments are passed on, e.g.
 # `:bodyseg --view back --fresh`.
 cmd bodyseg %{{
@@ -902,7 +903,7 @@ source ~/.config/lf/shortcutrc
 # Bodyseg
 map Mb bodyseg
 map MB push :bodyseg<space>
-map Mq !bodyseg --queue
+map Mq $bodyseg --queue
 map Mk !bodyseg --stop
 
 # Chmod
