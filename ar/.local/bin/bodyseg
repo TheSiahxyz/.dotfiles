@@ -8,6 +8,54 @@ defaults=(--people 1 --min-confidence 0.7 --max-gap 10 --min-length 20)
 default_parts=(--part thigh)
 default_views=(--view front --view back --view side)
 
+# Background jobs wait in a task-spooler queue of their own, one at a time, so that
+# they never hold up the downloads in the normal queue.
+export TS_SOCKET="${XDG_RUNTIME_DIR:-/tmp}/bodyseg-$UID.tsp"
+
+running_job() { tsp -l | awk '$2 == "running" {print $1; exit}'; }
+
+# Queue one video. script(1) gives the job a terminal, so its progress is logged too.
+enqueue() {
+    local video="$1" command
+    shift
+    printf -v command '%q ' "$(realpath -- "$0")" --notify "$@" -- "$video"
+    SHELL=/bin/bash setsid -w tsp -L "${video##*/}" \
+        script -qefc "stty cols 100; exec $command" /dev/null >/dev/null 2>&1 </dev/null
+}
+
+show_queue() {
+    # A job is listed as "id state output ... [video]script ..."; keep the state and the video.
+    tsp -l | sed -nE 's/^[0-9]+ +([a-z]+) .*\[(.*)\]script .*/\1\t\2/p'
+    local id
+    id="$(running_job)"
+    [[ -z $id ]] && echo "Nothing is running." && return
+    echo "Ctrl+C closes this view; the analysis goes on."
+    echo
+    # lf would show the status of an interrupted command as an error.
+    trap 'exit 0' INT
+    tsp -c "$id"
+}
+
+stop_job() {
+    local id answer
+    id="$(running_job)"
+    [[ -z $id ]] && echo "Nothing is running." && return
+    tsp -l | awk -v id="$id" '$1 == id'
+    read -rp "Stop this one? [y/N] " answer
+    [[ $answer == [yY]* ]] && tsp -k "$id" && echo "Stopped."
+}
+
+# Tell how the job for a video ended.
+report() {
+    local name="$1" result="$2" status="$3" reason
+    if ((status == 0)); then
+        notify-send "✅ bodyseg: $(($(wc -l <"$result/segments.csv") - 1)) segments" "$name"
+    else
+        reason="$(tr '\r' '\n' <"$(tsp -o "$(running_job)")" | grep '[^[:space:]]' | tail -n 1)"
+        notify-send -u critical "❌ bodyseg failed" "$name"$'\n'"$reason"
+    fi
+}
+
 usage() {
     cat <<EOF
 Usage: ${0##*/} [options] video...
@@ -23,15 +71,24 @@ Options replace these, for example:
   ${0##*/} video.mp4 --fresh               analyse again from the start (slow)
   ${0##*/} video.mp4 --cut                 also save every segment as a clip
 
+In the background (one video at a time, a notification tells when it is done):
+  ${0##*/} --background video.mp4          queue it and return at once
+  ${0##*/} --queue                         watch the progress
+  ${0##*/} --stop                          stop the one that is running
+
 Results: $project/output/<video name>/
 All options: ${0##*/} --help-all
 EOF
 }
 
-videos=() options=()
+videos=() options=() background='' notify=''
 while (($#)); do
     case "$1" in
     -h | --help) usage && exit ;;
+    --queue) show_queue && exit ;;
+    --stop) stop_job && exit ;;
+    --background) background=1 ;;
+    --notify) notify=1 ;;
     --help-all) exec uv run --project "$project" bodyseg --help ;;
     --) shift && videos+=("$@") && break ;;
     --part | --part=*) default_parts=() ;;&
@@ -52,6 +109,14 @@ if ((${#videos[@]} == 0)); then
     exit 2
 fi
 
+if [[ -n $background ]]; then
+    for video in "${videos[@]}"; do
+        enqueue "$video" "${options[@]}" || exit
+        echo "Queued: ${video##*/}"
+    done
+    exit
+fi
+
 trap 'exit 130' INT
 status=0
 for video in "${videos[@]}"; do
@@ -59,5 +124,6 @@ for video in "${videos[@]}"; do
     name="${video##*/}"
     uv run --project "$project" bodyseg --out "$project/output/${name%.*}" "${defaults[@]}" \
         "${default_parts[@]}" "${default_views[@]}" "${options[@]}" -- "$video" || status=$?
+    [[ -n $notify ]] && report "$name" "$project/output/${name%.*}" "$status"
 done
 exit "$status"

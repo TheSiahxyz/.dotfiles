@@ -532,6 +532,15 @@ sys.stdout.buffer.write(b"\n".join(v for _, v in dec) + (b"\n" if dec else b""))
   lf -remote "send $id :clear; unselect; save-select"
 }}
 
+# Bodyseg
+# Find lower-body segments in the selected videos (or the one under the cursor).
+# Runs in the background, one video at a time. Arguments are passed on, e.g.
+# `:bodyseg --view back --fresh`.
+cmd bodyseg %{{
+  set -f # keep names such as "video [id].mp4" from being expanded
+  bodyseg --background "$@" -- $fx
+}}
+
 # Open
 cmd open ${{
   case $(file -bL --mime-type -- "$f") in
@@ -889,6 +898,12 @@ map z
 
 # Shortcuts
 source ~/.config/lf/shortcutrc
+
+# Bodyseg
+map Mb bodyseg
+map MB push :bodyseg<space>
+map Mq !bodyseg --queue
+map Mk !bodyseg --stop
 
 # Chmod
 map zx chmods
