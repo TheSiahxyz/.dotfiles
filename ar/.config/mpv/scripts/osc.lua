@@ -740,6 +740,66 @@ function prepare_elements()
 	end
 end
 
+-- bodyseg.lua names its chapters "START <part>" and "END <part>", joined by ", " at the same time.
+-- Returns whether a segment starts and whether one ends there, or nil for any other chapter.
+function segment_edges(title)
+	local starts, ends = false, false
+	for name in ((title or "") .. ", "):gmatch("(.-), ") do
+		if name:find("^START ") then
+			starts = true
+		elseif name:find("^END ") then
+			ends = true
+		else
+			return nil
+		end
+	end
+	return starts, ends
+end
+
+-- Green triangles at the top of the seekbar where segments start, red ones at the bottom where
+-- they end, and a green band in between.
+function draw_segment_edges(ass, element)
+	local duration = mp.get_property_number("duration", 0)
+	if element ~= state.slider_element or duration <= 0 then
+		return
+	end
+	local height = element.layout.geometry.h
+	local size = height * 0.3
+	local green, red, bands = assdraw.ass_new(), assdraw.ass_new(), assdraw.ass_new()
+	local opened_at = nil
+	for _, chapter in ipairs(state.chapter_list) do
+		local starts, ends = segment_edges(chapter.title)
+		if starts or ends then
+			local x = get_slider_ele_pos_for(element, chapter.time / duration * 100)
+			if ends then
+				red:move_to(x, height - size)
+				red:line_to(x + size * 0.6, height)
+				red:line_to(x - size * 0.6, height)
+				if opened_at then
+					bands:rect_cw(opened_at, size, math.max(x, opened_at + 1), height - size)
+				end
+				opened_at = nil
+			end
+			if starts then
+				green:move_to(x - size * 0.6, 0)
+				green:line_to(x + size * 0.6, 0)
+				green:line_to(x, size)
+				opened_at = opened_at or x
+			end
+		end
+	end
+	for _, part in ipairs({ { bands, "40D040", 96 }, { green, "40FF40", 0 }, { red, "4040FF", 0 } }) do
+		ass:new_event()
+		ass:pos(element.hitbox.x1, element.hitbox.y1)
+		ass:an(7)
+		ass:append(string.format("{\\blur0\\bord0\\1c&H%s&}", part[2]))
+		ass_append_alpha(ass, { [1] = part[3], [2] = 255, [3] = 255, [4] = 255 }, 0)
+		ass:draw_start()
+		ass:append(part[1].text)
+		ass:draw_stop()
+	end
+end
+
 --
 -- Element Rendering
 --
@@ -968,6 +1028,7 @@ function render_elements(master_ass)
 			end
 
 			elem_ass:draw_stop()
+			draw_segment_edges(elem_ass, element)
 
 			-- add tooltip
 			if not (element.slider.tooltipF == nil) then
@@ -2169,7 +2230,10 @@ function osc_init()
 			local chapters = mp.get_property_native("chapter-list", {})
 			local markers = {}
 			for n = 1, #chapters do
-				markers[n] = (chapters[n].time / duration * 100)
+				-- segment edges are drawn in colour by draw_segment_edges
+				if segment_edges(chapters[n].title) == nil then
+					markers[#markers + 1] = (chapters[n].time / duration * 100)
+				end
 			end
 			return markers
 		else

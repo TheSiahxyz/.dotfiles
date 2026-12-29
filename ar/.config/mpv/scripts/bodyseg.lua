@@ -1,10 +1,8 @@
--- Show the segments found by bodyseg as subtitles and chapters when an analysed video is opened,
+-- Show the segments found by bodyseg as chapters when an analysed video is opened,
 -- and cut the ones chosen from a list (Alt+o) without re-encoding.
 -- Install: symlink this file into ~/.config/mpv/scripts/ (see README).
 
 local utils = require("mp.utils")
-
-local LABEL = "bodyseg segments"
 
 -- bodyseg keeps the files for a video in a folder named after its full path
 -- (src/bodyseg/mpv.py).
@@ -51,57 +49,34 @@ local function real_path(path)
     return found and found.status == 0 and found.stdout:gsub("\n$", "") or nil
 end
 
--- Whether a subtitle is selected, and the segments file if it was already given by hand.
-local function selected_or_loaded()
-    local has_selected = false
-    for _, track in ipairs(mp.get_property_native("track-list", {})) do
-        if track.type == "sub" then
-            has_selected = has_selected or track.selected
-            local external = track["external-filename"]
-            if external and external:match("[^/]*$") == "mpv.srt" then
-                return has_selected, external
-            end
-        end
-    end
-    return has_selected, nil
-end
-
-local function add_subtitles(path, beside)
-    if not beside then
-        mp.commandv("sub-add", path, "select", LABEL)
-        return
-    end
-    -- Keep the original subtitles and show the segments as secondary subtitles at the top.
-    mp.commandv("sub-add", path, "auto", LABEL)
-    for _, track in ipairs(mp.get_property_native("track-list", {})) do
-        if track.type == "sub" and track.title == LABEL then
-            mp.set_property_native("secondary-sid", track.id)
-        end
-    end
-end
-
 -- PART_NAMES in src/bodyseg/mpv.py.
 local PARTS = { "Waist to knee", "Below knee", "Waist to thigh", "Lower body" }
 
--- "Below knee (back+side) start" and the like.
-local function is_edge(title)
-    for _, part in ipairs(PARTS) do
-        local rest = title:sub(1, #part) == part and title:sub(#part + 1):gsub("^ %([%a+]+%)", "")
-        if rest == " start" or rest == " end" then
-            return true
+-- "START 12.5s Below knee (back+side)" and the like, with the length of the segment. Older results
+-- have no length, or "Below knee (back+side) start".
+local function edge_title(title)
+    for _, edge in ipairs({ "START", "END" }) do
+        local name = title:match("^" .. edge .. " (.+)$") or title:match("^(.+) " .. edge:lower() .. "$")
+        for _, part in ipairs(PARTS) do
+            if name and name:gsub("^[%d.]+s ", ""):gsub(" %([%a+]+%)$", "") == part then
+                return edge .. " " .. name
+            end
         end
     end
-    return false
 end
 
--- Whether bodyseg made this chapter from segments, also when another script saved and loaded it.
-local function is_own(chapter)
+-- The title in the present form, or nil if bodyseg did not make this chapter from segments.
+-- Another script may have saved and loaded it.
+local function own_title(chapter)
+    local edges = {}
     for title in ((chapter.title or "") .. ", "):gmatch("(.-), ") do
-        if not is_edge(title) then
-            return false
+        local edge = edge_title(title)
+        if not edge then
+            return nil
         end
+        edges[#edges + 1] = edge
     end
-    return true
+    return table.concat(edges, ", ")
 end
 
 local function chapter_key(chapter)
@@ -118,6 +93,21 @@ local function read_chapters(path)
         end
     end
     return chapters
+end
+
+-- Replace the segments that were loaded by hand or by another script with the newest ones.
+local function show_edges(edges)
+    local chapters = {}
+    for _, chapter in ipairs(mp.get_property_native("chapter-list", {})) do
+        if not own_title(chapter) then
+            chapters[#chapters + 1] = chapter
+        end
+    end
+    for _, chapter in ipairs(edges) do
+        chapters[#chapters + 1] = { time = chapter.time, title = own_title(chapter) or chapter.title }
+    end
+    table.sort(chapters, function(a, b) return a.time < b.time end)
+    mp.set_property_native("chapter-list", chapters)
 end
 
 -- Add the chapters that the video does not have yet.
@@ -164,8 +154,8 @@ local function seconds_of(time)
     return h * 3600 + m * 60 + s + ms / 1000
 end
 
--- One subtitle is one segment (_subtitles in src/bodyseg/mpv.py). The ones that need no check
--- start selected.
+-- mpv.srt is only read for the list, never shown as subtitles (_subtitles in src/bodyseg/mpv.py).
+-- One subtitle is one segment. The ones that need no check start selected.
 local function read_segments(path)
     local items, start, stop = {}, nil, nil
     for line in io.lines(path) do
@@ -203,14 +193,19 @@ local function draw()
     local width, height = mp.get_osd_size()
     overlay.res_y = 720
     overlay.res_x = height and height > 0 and 720 * width / height or 1280
-    local title = "Segments to cut: %d of %d selected"
-    local lines = { string.format(title, #selected_items(), #list.items) }
+    local selected, total = selected_items(), 0
+    for _, item in ipairs(selected) do
+        total = total + item.stop - item.start
+    end
+    local title = "Segments to cut: %d of %d selected, %.1fs in total"
+    local lines = { string.format(title, #selected, #list.items, total) }
     local first = math.max(1, math.min(list.cursor - math.floor(ROWS / 2), #list.items - ROWS + 1))
     for number = first, math.min(#list.items, first + ROWS - 1) do
         local item = list.items[number]
-        lines[#lines + 1] = string.format("%s{\\c&H%s&}%s %s ~ %s  %s{\\c&HFFFFFF&}",
+        lines[#lines + 1] = string.format("%s{\\c&H%s&}%s %s ~ %s  %.1fs  %s{\\c&HFFFFFF&}",
             number == list.cursor and "> " or "\\h\\h", item.selected and "80FF80" or "FFFFFF",
-            item.selected and "[x]" or "[\\h\\h]", clock(item.start), clock(item.stop), item.label)
+            item.selected and "[x]" or "[\\h\\h]", clock(item.start), clock(item.stop),
+            item.stop - item.start, item.label)
     end
     if #list.items == 0 then
         lines[#lines + 1] = "No segments. Add one with o and O."
@@ -323,7 +318,7 @@ local function list_chapters()
         end
     end
     for _, chapter in ipairs(mp.get_property_native("chapter-list", {})) do
-        if not is_own(chapter) then
+        if not own_title(chapter) then
             chapters[#chapters + 1] = chapter
         end
     end
@@ -668,23 +663,18 @@ end)
 
 -- Opening a video -------------------------------------------------------------------------------
 
--- The segments file of this video, after showing it. Returns nil if it was not analysed.
+-- The segments file of this video, after adding its chapters. Returns nil if it was not analysed.
 local function show_segments(video)
-    local has_selected, given = selected_or_loaded()
-    if given then
-        return given
-    end
     local folder = result_folder(video)
-    local subtitles, chapters = folder .. "/mpv.srt", folder .. "/mpv-chapters.txt"
+    local segments, chapters = folder .. "/mpv.srt", folder .. "/mpv-chapters.txt"
     if not is_same_video(video, read(folder .. "/source")) then
         return nil
     end
-    if not read(subtitles) or not read(chapters) then
+    if not read(segments) or not read(chapters) then
         return nil
     end
-    add_subtitles(subtitles, has_selected)
-    add_chapters(read_chapters(chapters))
-    return subtitles
+    show_edges(read_chapters(chapters))
+    return segments
 end
 
 mp.register_event("file-loaded", function()
