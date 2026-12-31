@@ -724,16 +724,10 @@ beVfsDnwrsI	Tyler Shaw - Love You Still (abcdefu romantic Version)
 L3WWbl8UN_A	Kyma - [COVER] 내가 죽으려고 생각한 것은 (僕が死のうと思ったのは)
 CID-sYQNCew	Linked Horizon - Shinzou wo Sasageyo
 R89tf2GbxTM	위도 Music Official - Gravity | 위도(W2RDO) Live Cover
-O1bhZgkC4Gw	Official髭男dism - Cry Baby
 bt8wNQJaKAk	Official髭男dism - I LOVE...
 CbH2F0kXgTY	Official髭男dism - Mixed Nuts
-TQ8WlA2GXbk	Official髭男dism - Pretender
-DuMqFknYHBs	Official髭男dism - イエスタデイ
-EHw005ZqCXk	Official髭男dism - ノーダウト
--kgOFJG881I	Official髭男dism - 宿命
 iuJDhFRDx9M	Teriyaki Boyz - Tokyo Drift
 OejyNpxR-DM	The S6 - Vardy's on Fire
-mp2-w15SXms	Tani Yuuki - W/X/Y
 9UNpL4MT6bY	위도 Music Official - Young And Beautiful | 위도(W2RDO) Live Cover
 Woorod1gJ_w	天月 - 小さな恋のうた (cover)
 clU8c2fpk2s	kobasolo - Lemon (cover)
@@ -745,15 +739,11 @@ yzC4hFK5P3g	Kyary Pamyu Pamyu - PONPONPON
 WPH1BLHKOJE	コブクロ - 蕾
 J5Z7tIq7bco	スキマスイッチ - 奏（かなで）
 jJzw1h5CR-I	Eve - ドラマツルギー
-5GUaMOpfmr8	Rokudenashi - ただ声一つ
 1tk1pqwrOys	Eve - 廻廻奇譚
 -EKxzId_Sj4	Kenshi Yonezu - アイネクライネ
 gJX2iy6nhHc	Kenshi Yonezu - 灰色と青 (+菅田将暉)
 ptnYBctoexk	Kenshi Yonezu - 馬と鹿
 Dx_fKPBPYUI	Kenshi Yonezu - LOSER
-s582L3gujnw	Kenshi Yonezu - パプリカ
-9aJVr5tTTWk	Kenshi Yonezu - ピースサイン
-UFQEttrn6CQ	Kenshi Yonezu - 感電
 zkNzxsaCunU	Kenshi Yonezu - 春雷
 1s84rIhPuhk	Kenshi Yonezu - 海の幽霊
 jOegTv3a2h4	中島みゆき - 糸
@@ -827,7 +817,6 @@ rgNdeflYdYw	YOASOBI, Ayase - たぶん
 mJ1N7-HyH1A	YOASOBI, Ayase - 夜に駆ける
 dGZqpVCJP3k	YOASOBI, Ayase - 群青
 m9SMT5ipbxk	YOASOBI, Ayase - アイドル
-by4SYYWlhEs	YOASOBI, Ayase - 夜に駆ける
 2eNEQ0cQtkI	YOASOBI, Ayase - 祝福
 tgNIeWvXKNM	Yoko Oginome - ダンシング・ヒーロー（Eat You Up）
 97iF07jxJRg	Yoon Jong Shin - Like it
