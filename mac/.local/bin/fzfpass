@@ -45,7 +45,6 @@ pass show "$(eval "$list" | head -n 1)" >/dev/null
 passfile=$(
   eval "$list" |
     fzf-tmux \
-      --header="🔑 Password Manager" \
       --reverse \
       --no-mouse \
       --preview="pass {}" \
@@ -75,10 +74,10 @@ fi
 
 if [ "$show_passdata" = true ]; then
   passdata="$(pass "$passfile")"
-  echo "$passdata"
+  printf '%s\n' "$passdata"
 else
   password="$(pass show "$passfile" | head -n 1)"
-  echo "$password"
+  printf '%s\n' "$password"
 
   if [ -n "$password" ]; then
     printf "%s" "$password" | pbcopy

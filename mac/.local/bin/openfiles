@@ -4,6 +4,7 @@
 
 IFS='
 '
+set -f # names with [ ] or * are split below, never globbed
 
 files=$*
 

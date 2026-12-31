@@ -29,9 +29,6 @@ list_oldfiles() {
   }
 
   case "$1" in
-  -h | --help)
-    usage
-    ;;
   -l | --list)
     # Filter valid files
     valid_files=$(echo "$oldfiles" | while IFS= read -r file; do
@@ -75,4 +72,5 @@ list_oldfiles() {
 }
 
 # Parse command-line arguments
+case "$1" in -h | --help) usage ;; esac
 list_oldfiles "$@"

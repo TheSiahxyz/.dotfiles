@@ -13,7 +13,7 @@ fi
 # Detect database type from image name
 detect_db_type() {
     case "$1" in
-        *postgres*|*postgresql*) echo "postgres" ;;
+        *postgres*) echo "postgres" ;;
         *mysql*|*mariadb*) echo "mysql" ;;
         *mongo*) echo "mongo" ;;
         *redis*) echo "redis" ;;
@@ -27,7 +27,7 @@ find_migration_dir_from_config() {
 
     # Try to find 'out' field in config file
     # Supports both single and double quotes: out: './drizzle', out: "./migrations"
-    out_dir=$(grep "out:" "$config_file" | \
+    out_dir=$(grep "out[\"']\{0,1\}:" "$config_file" | \
               sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/" | \
               head -1)
 
@@ -280,7 +280,8 @@ if [ "$MIGRATE_MODE" = 1 ]; then
                 echo "$part"
                 ;;
         esac
-    done | sort -rn -u > "$SELECTED_TMP"
+    done > "$SELECTED_TMP" # a bad part ends the script here (set -e)
+    sort -rn -u -o "$SELECTED_TMP" "$SELECTED_TMP"
 
     if [ ! -s "$SELECTED_TMP" ]; then
         echo "[ERROR] Invalid selection" >&2
@@ -401,7 +402,7 @@ else
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
-                for qfile in $(ls "$QUERY_TMP_DIR"/*.sql | sort -n); do
+                for qfile in "$QUERY_TMP_DIR"/*.sql; do
                     fname=$(basename "$qfile" | sed 's/^[0-9]*_//')
                     echo "[INFO] Executing: $fname"
                     docker exec -i "$container_id" psql -v ON_ERROR_STOP=1 -U "$user" -d "$db_name" < "$qfile" || rc=$?
@@ -439,7 +440,7 @@ else
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
-                for qfile in $(ls "$QUERY_TMP_DIR"/*.sql | sort -n); do
+                for qfile in "$QUERY_TMP_DIR"/*.sql; do
                     fname=$(basename "$qfile" | sed 's/^[0-9]*_//')
                     echo "[INFO] Executing: $fname"
                     if [ -n "$password" ]; then
@@ -482,7 +483,7 @@ else
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
-                for qfile in $(ls "$QUERY_TMP_DIR"/*.sql | sort -n); do
+                for qfile in "$QUERY_TMP_DIR"/*.sql; do
                     fname=$(basename "$qfile" | sed 's/^[0-9]*_//')
                     echo "[INFO] Executing: $fname"
                     docker exec -i "$container_id" mongosh "$db_name" < "$qfile" || rc=$?

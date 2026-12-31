@@ -89,9 +89,24 @@ function colors() {
 ###########################################################################################
 ###########################################################################################
 ### --- COMMAND OUTPUT --- ###
-# print last command output
+# insert the output of the last command
+# the output is not kept anywhere, so the command has to run again: ask first
 alias ilco=insert_last_command_output
-function insert_last_command_output() { LBUFFER+="$(eval $history[$((HISTCMD-1))])"; }
+function insert_last_command_output() {
+    local key output cmd="${history[$((HISTCMD-1))]}"
+    [[ -n $cmd ]] || return
+    if zle; then
+        zle -R "Run again to insert its output? (y/N) $cmd"
+        read -k 1 key
+        zle -R -c
+    else
+        read -k 1 "key?Run again to insert its output? (y/N) $cmd "
+        echo
+    fi
+    [[ $key == [Yy] ]] || return 0
+    output="$(eval "$cmd")"
+    if zle; then LBUFFER+="$output"; else print -rz -- "$output"; fi
+}
 
 
 ###########################################################################################
@@ -165,8 +180,12 @@ function copy_real_path() {
 alias mc=mkcd
 function mkcd() { mkdir -p "$@" && cd "$_"; }
 
-# create dir with current date
-function mkdt () { mkdir -p ${1:+$1$prefix_separator}"$(date +%F)"; }
+# create dir with current date: "foo" -> foo_2026-12-31, "foo/" -> foo/2026-12-31
+function mkdt() {
+    local prefix="$1"
+    [[ -z $prefix || $prefix == */ ]] || prefix+="_"
+    mkdir -p -- "$prefix$(date +%F)"
+}
 
 
 ###########################################################################################
@@ -581,40 +600,44 @@ function change_nvim_config_dir() {
     # Check if a configuration was selected
     [[ -z $selected_dir ]] && return 1
 
+    # Construct the full path of the selected configuration
+    local config_path="$base_dir/$selected_dir" reply
+    if [[ $selected_dir != "Default" ]]; then
+        echo "$config_path"
+        # Check before anything is cleared
+        if [[ ! -d "$config_path" ]]; then
+            echo "Configuration directory for $selected_dir does not exist."
+            return 3
+        fi
+    fi
+
+    # Clear existing configurations only if confirmed by the user
+    echo -n "This will delete the current Neovim config, plugins, state and cache. Continue? (y/N) "
+    read -r reply
+    if [[ ! $reply =~ ^[Yy]$ ]]; then
+        echo "Operation cancelled."
+        return 2
+    fi
+
     # Default configuration
     if [[ $selected_dir == "Default" ]]; then
-        selected_dir="kickstart"
         echo "Clearing the Neovim configuration directory..."
         rm -rf "$target_dir" "$target_share" "$target_state" "$target_cache" &>/dev/null
         echo "Switched to the base Neovim configuration."
         return 0
     fi
 
-    # Construct the full path of the selected configuration
-    local config_path="$base_dir/$selected_dir"
-    echo "$config_path"
-
-    # Clear existing configurations if confirmed by the user
-    echo -n "This will overwrite existing configurations. Continue? (y/N) "
-    read reply
-    if [[ $reply =~ ^[Yy]$ ]]; then
-        echo "Clearing existing Neovim configurations..."
-        rm -rf "$target_dir" "$target_share" "$target_state" "$target_cache" &>/dev/null
-        mkdir -p "$target_dir" "$target_share" "$target_state" "$target_cache" &>/dev/null
-    else
-        echo "Operation cancelled."
-        return 2
-    fi
+    echo "Clearing existing Neovim configurations..."
+    rm -rf "$target_dir" "$target_share" "$target_state" "$target_cache" &>/dev/null
+    mkdir -p "$target_dir" "$target_share" "$target_state" "$target_cache" &>/dev/null
 
     # Copy the selected configuration to the target directories
-    if [[ -d "$config_path" ]]; then
-        cp -r "$config_path/." "$target_dir" > /dev/null 2>&1
-        echo "Successfully applied $selected_dir configuration."
-        shortcuts >/dev/null
-    else
-        echo "Configuration directory for $selected_dir does not exist."
-        return 3
+    if ! cp -r "$config_path/." "$target_dir"; then
+        echo "Failed to copy the $selected_dir configuration."
+        return 4
     fi
+    echo "Successfully applied $selected_dir configuration."
+    shortcuts >/dev/null
 
     if [ "$(whereami)" = "ar" ]; then
         chown -R "$USER:wheel" "/home/$USER/.config/nvim"
@@ -636,10 +659,10 @@ function nvim_target_config() {
 ###########################################################################################
 ### --- PASS --- ###
 # otp
-function pass_otp() { pass otp uri -q $1; }
+function pass_otp() { pass otp uri -q "$1"; }
 
 # otp insert
-function pass_otp_insert() { pass otp insert $1; }
+function pass_otp_insert() { pass otp insert "$1"; }
 
 # copy pass qr code
 alias cpqr=pass_qr

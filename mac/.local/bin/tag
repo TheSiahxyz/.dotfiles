@@ -32,14 +32,17 @@ file="$1"
 [ ! -f "$file" ] && echo 'Provide file to tag.' && err
 
 temp="$(mktemp "$(dirname "$file")/.tag.XXXXXX")" || exit 1
-trap 'rm -f "$temp"' HUP INT QUIT TERM EXIT
+trap 'rm -f "$temp"' EXIT
+trap 'exit 1' HUP INT QUIT TERM
 
 [ -z "$title" ] && echo 'Enter a title.' && read -r title
 [ -z "$artist" ] && echo 'Enter an artist.' && read -r artist
 [ -z "$album" ] && echo 'Enter an album.' && read -r album
 [ -z "$track" ] && echo 'Enter a track number.' && read -r track
 
-cp -f "$file" "$temp" && { ffmpeg -i "$temp" -map 0 -y -codec copy \
+cp -f "$file" "$temp" || exit 1
+trap : HUP INT QUIT TERM # interrupting ffmpeg must still reach the restore below
+{ ffmpeg -i "$temp" -map 0 -y -codec copy \
   -metadata title="$title" \
   -metadata album="$album" \
   -metadata artist="$artist" \

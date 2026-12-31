@@ -6,35 +6,25 @@
 # find aliases
 alias ali=fzf_aliases
 function fzf_aliases() {
-    local aliases=$(alias)
-    local max_length=$(echo "$aliases" | cut -d'=' -f1 | awk '{print length}' | sort -nr | head -n 1)
-    [ "$max_length" -gt 20 ] && max_length=20
-    format_aliases() {
-        echo "$aliases" | while IFS= read -r line; do
-            alias_name=$(echo "$line" | cut -d'=' -f1)
-            alias_command=$(echo "$line" | cut -d'=' -f2- | sed "s/^'//;s/'$//")
-            printf "%-${max_length}s = %s\n" "$alias_name" "$alias_command"
-        done
-    }
-    alias_file="${XDG_CONFIG_HOME:-${HOME}/.config}/shell/aliasrc"
-    selected_alias=$(format_aliases | fzf --header="select an alias")
-    # check if an alias was selected
-    if [ -n "$selected_alias" ]; then
-        # extract the alias name
-        alias_name=$(echo "$selected_alias" | cut -d'=' -f1 | xargs)
+    local name file line_number shell_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/shell"
+    local -A all=("${(@kv)aliases}" "${(@kv)galiases}")
+    name=$(for name in ${(ko)all}; do
+        printf '%-20s = %s\n' "$name" "${all[$name]//$'\n'/ }"
+    done | fzf --header="select an alias")
+    name="${name%% *}"
+    [[ -n $name ]] || return
 
-        # get the line number from the alias file
-        line_number=$(grep -n "^alias $alias_name=" "$alias_file" | cut -d':' -f1)
-
-        # open nvim at the specified line
-        if [ -n "$line_number" ]; then
-            nvim "+$line_number" "$alias_file"
-        else
-            scripts_file="${ZDOTDIR:-${XDG_CONFIG_HOME:-${HOME}/.config}/zsh}/scripts.zsh"
-            line_number=$(grep -n "^alias $alias_name=" "$scripts_file" | cut -d':' -f1)
-            nvim "+$line_number" "$scripts_file"
-        fi
-    fi
+    # open the file that defines the alias at that line
+    for file in "$shell_dir"/{aliasrc,git-aliasrc,shortcutrc} "${ZDOTDIR:-${HOME}/.config/zsh}"/{scripts,plugins}.zsh; do
+        [[ -f $file ]] || continue
+        line_number=$(name="$name" awk '{
+            sub(/^[ \t]*(alias[ \t]+(-[a-z][ \t]+)?)?/, "")
+            if (index($0, ENVIRON["name"] "=") == 1) { print NR; exit }
+        }' "$file")
+        [[ -n $line_number ]] && { nvim "+$line_number" "$file"; return; }
+    done
+    echo "No definition found for alias '$name'" >&2
+    return 1
 }
 
 
@@ -42,13 +32,9 @@ function fzf_aliases() {
 ###########################################################################################
 ### --- CHEAT.SH --- ###
 function cht() {
-    if [ -z "$1" ]; then
-        printf "Enter program name: "
-        read prog
-        curl cht.sh/"$prog"
-    else
-        curl cht.sh/"$1"
-    fi
+    local prog="$1"
+    [ -n "$prog" ] || read -r "prog?Enter program name: "
+    curl cht.sh/"$prog"
 }
 
 
@@ -103,9 +89,24 @@ function colors() {
 ###########################################################################################
 ###########################################################################################
 ### --- COMMAND OUTPUT --- ###
-# print last command output
+# insert the output of the last command
+# the output is not kept anywhere, so the command has to run again: ask first
 alias ilco=insert_last_command_output
-function insert_last_command_output() { LBUFFER+="$(eval $history[$((HISTCMD-1))])"; }
+function insert_last_command_output() {
+    local key output cmd="${history[$((HISTCMD-1))]}"
+    [[ -n $cmd ]] || return
+    if zle; then
+        zle -R "Run again to insert its output? (y/N) $cmd"
+        read -k 1 key
+        zle -R -c
+    else
+        read -k 1 "key?Run again to insert its output? (y/N) $cmd "
+        echo
+    fi
+    [[ $key == [Yy] ]] || return 0
+    output="$(eval "$cmd")"
+    if zle; then LBUFFER+="$output"; else print -rz -- "$output"; fi
+}
 
 
 ###########################################################################################
@@ -123,64 +124,32 @@ function fzf_config() {
 ###########################################################################################
 ###########################################################################################
 ### --- COPY --- ###
+# set REPLY to the given file, or to one selected with fzf
+function _copy_select_file() {
+    local cmd
+    for cmd in pbcopy fzf; do
+        (( $+commands[$cmd] )) || { echo "Error: '$cmd' is not installed." >&2; return 1; }
+    done
+    REPLY="${1:-$(fzf --cycle --preview "cat {}")}"
+    [ -n "$REPLY" ] || { echo "No file selected."; return 1; }
+}
+
 # copy file name to clipboard
 alias cpfn=copy_filename
 function copy_filename() {
-    if ! command -v pbcopy >/dev/null; then
-        echo "Error: 'pbcopy' is not available." >&2
-        return 1
-    fi
-
-    if ! command -v fzf >/dev/null; then
-        echo "Error: 'fzf' is not installed." >&2
-        return 1
-    fi
-
-    local file="$1"
-
-    # If no argument is provided, use fzf to select a file
-    if [ -z "$file" ]; then
-        file=$(fzf --cycle --preview "cat {}")
-    fi
-
-    # Check if a file was found or selected
-    if [ -n "$file" ]; then
-        local filename=$(basename "$file")
-        echo -n "$filename" | pbcopy
-        echo "Filename copied to clipboard: $filename"
-    else
-        echo "No file selected."
-    fi
+    local REPLY
+    _copy_select_file "$1" || return
+    printf "%s" "${REPLY:t}" | pbcopy
+    echo "Filename copied to clipboard: ${REPLY:t}"
 }
 
-# copy file contents
+# copy file contents without the trailing newline
 alias cpfc=copy_contents
 function copy_contents() {
-    if ! command -v pbcopy >/dev/null; then
-        echo "Error: 'pbcopy' is not available." >&2
-        return 1
-    fi
-
-    if ! command -v fzf >/dev/null; then
-        echo "Error: 'fzf' is not installed." >&2
-        return 1
-    fi
-
-    local file="$1"
-
-    # If no argument is provided, use fzf to select a file
-    if [ -z "$file" ]; then
-        file=$(fzf --cycle --preview "cat {}")
-    fi
-
-    # Check if a file was found or selected
-    if [ -n "$file" ]; then
-        # Delete only the last newline character (BSD sed cannot do this)
-        perl -pe 'chomp if eof' "$file" | pbcopy
-        echo "Contents of '$file' copied to clipboard."
-    else
-        echo "No file selected."
-    fi
+    local REPLY
+    _copy_select_file "$1" || return
+    printf "%s" "$(<"$REPLY")" | pbcopy
+    echo "Contents of '$REPLY' copied to clipboard."
 }
 
 # copy the current working directory path to the clipboard
@@ -197,31 +166,10 @@ function copy_current_path() {
 # copy file real path
 alias cprp=copy_real_path
 function copy_real_path() {
-    if ! command -v pbcopy >/dev/null; then
-        echo "Error: 'pbcopy' is not available." >&2
-        return 1
-    fi
-
-    if ! command -v fzf >/dev/null; then
-        echo "Error: 'fzf' is not installed." >&2
-        return 1
-    fi
-
-    local file="$1"
-
-    # If no argument is provided, use fzf to select a file
-    if [ -z "$file" ]; then
-        file=$(fzf --cycle --preview "cat {}")
-    fi
-
-    # Check if a file was found or selected
-    if [ -n "$file" ]; then
-        local full_path=$(realpath "$file")
-        echo -n "$full_path" | pbcopy
-        echo "File path copied to clipboard: $full_path"
-    else
-        echo "No file selected."
-    fi
+    local REPLY
+    _copy_select_file "$1" || return
+    printf "%s" "${REPLY:A}" | pbcopy
+    echo "File path copied to clipboard: ${REPLY:A}"
 }
 
 
@@ -232,8 +180,12 @@ function copy_real_path() {
 alias mc=mkcd
 function mkcd() { mkdir -p "$@" && cd "$_"; }
 
-# create dir with current date
-function mkdt () { mkdir -p ${1:+$1$prefix_separator}"$(date +%F)"; }
+# create dir with current date: "foo" -> foo_2026-12-31, "foo/" -> foo/2026-12-31
+function mkdt() {
+    local prefix="$1"
+    [[ -z $prefix || $prefix == */ ]] || prefix+="_"
+    mkdir -p -- "$prefix$(date +%F)"
+}
 
 
 ###########################################################################################
@@ -284,11 +236,11 @@ function ecryptfs_mount() {
 # TheSiahxyz's git repos
 alias gcggg=thesiahxyz_git
 function thesiahxyz_git() {
-    choice=$(ssh "$THESIAH_GIT" "ls -a | grep -i \".*\\.git$\"" | fzf --cycle --prompt="  " --height=50% --layout=reverse --border --exit-0)
-    [ -d "$HOME/Private/repos" ] || mkdir -p "$HOME/Private/repos"
-    [ -n "$choice" ] && [ -n "$1" ] && cd "$HOME/Private/repos" && git clone "${THESIAH_GIT:-git@${THESIAH:-thesiah.xyz}}":"$choice" "$1" ||
-    [ -n "$choice" ] && cd "$HOME/Private/repos" && git clone "${THESIAH_GIT:-git@${THESIAH:-thesiah.xyz}}":"$choice"
-    cd -
+    local choice remote="${THESIAH_GIT:-git@${THESIAH:-thesiah.xyz}}" repos="$HOME/Private/repos"
+    choice=$(ssh "$remote" "ls -a | grep -i \".*\\.git$\"" | fzf --cycle --prompt="  " --height=50% --layout=reverse --border --exit-0)
+    [ -n "$choice" ] || return
+    mkdir -p "$repos"
+    git -C "$repos" clone "$remote:$choice" ${1:+"$1"}
 }
 
 
@@ -314,14 +266,21 @@ function cd_clipboard_path() {
 # fzf directory and go to the parent directory
 alias fD=fzf_directory
 function fzf_directory() {
+    local dirs
     dirs="$(find "$HOME" -type d \( -path "**/.git/*" -o -path "**/.cache/*" -o -path "**/yay/*" -o -path "$HOME/.local/bin/zsh" \) -prune -o -type d -print | fzf --multi)"
-    [ -d "$dirs" ] && cd "$dirs" && ls -A || opensessions "$dirs"
+    [ -n "$dirs" ] || return
+    if [ -d "$dirs" ]; then
+        cd "$dirs" && ls -A
+    else
+        opensessions "$dirs"
+    fi
 }
 
 # search scripts in ~/.local/bin
 alias sscs=search_scripts
 function search_scripts() {
-    choice="$(find ${HOME}/.local/bin -mindepth 1 -not -path "${HOME}/.local/bin/zsh" -not -path "${HOME}/.local/bin/zsh/*" | sed "s|^${HOME}/.local/bin/||" | fzf)"
+    local choice
+    choice="$(find ${HOME}/.local/bin -mindepth 1 -not -path "${HOME}/.local/bin/zsh" -not -path "${HOME}/.local/bin/zsh/*" -printf '%P\n' | fzf)"
     [ -f "$HOME/.local/bin/$choice" ] && $EDITOR "$HOME/.local/bin/$choice"
 }
 
@@ -532,7 +491,7 @@ function show_key_events() {
 # kill process
 alias fpkill=fzf_kill_process
 function fzf_kill_process() {
-    ps aux | grep -e "^$(whoami)" |
+    ps aux | awk -v user="$USERNAME" 'NR == 1 || $1 == user' |
     fzf --height 40% \
         --layout=reverse \
         --header-lines=1 \
@@ -554,14 +513,10 @@ function fzf_kill_process() {
 ###########################################################################################
 ### --- LF --- ###
 # open lf and cd to the file path
-function lfcd () {
-    tmp="$(mktemp -uq)"
-    trap 'rm -f $tmp >/dev/null 2>&1 && trap - HUP INT QUIT TERM EXIT' HUP INT QUIT TERM EXIT
-    lf -last-dir-path="$tmp" "$@"
-    if [ -f "$tmp" ]; then
-        dir="$(cat "$tmp")"
-        [ -d "$dir" ] && [ "$dir" != "$(pwd)" ] && cd "$dir"
-    fi
+function lfcd() {
+    local dir
+    dir="$(command lf -print-last-dir "$@")"
+    [ -d "$dir" ] && [ "$dir" != "$PWD" ] && cd "$dir"
 }
 
 ###########################################################################################
@@ -639,42 +594,46 @@ function change_nvim_config_dir() {
     # Check if a configuration was selected
     [[ -z $selected_dir ]] && return 1
 
+    # Construct the full path of the selected configuration
+    local config_path="$base_dir/$selected_dir" reply
+    if [[ $selected_dir != "Default" ]]; then
+        echo "$config_path"
+        # Check before anything is cleared
+        if [[ ! -d "$config_path" ]]; then
+            echo "Configuration directory for $selected_dir does not exist."
+            return 3
+        fi
+    fi
+
+    # Clear existing configurations only if confirmed by the user
+    echo -n "This will delete the current Neovim config, plugins, state and cache. Continue? (y/N) "
+    read -r reply
+    if [[ ! $reply =~ ^[Yy]$ ]]; then
+        echo "Operation cancelled."
+        return 2
+    fi
+
     # Default configuration
     if [[ $selected_dir == "Default" ]]; then
-        selected_dir="kickstart"
         echo "Clearing the Neovim configuration directory..."
         rm -rf "$target_dir" "$target_share" "$target_state" "$target_cache" &>/dev/null
         echo "Switched to the base Neovim configuration."
         return 0
     fi
 
-    # Construct the full path of the selected configuration
-    local config_path="$base_dir/$selected_dir"
-    echo "$config_path"
-
-    # Clear existing configurations if confirmed by the user
-    echo -n "This will overwrite existing configurations. Continue? (y/N) "
-    read reply
-    if [[ $reply =~ ^[Yy]$ ]]; then
-        echo "Clearing existing Neovim configurations..."
-        rm -rf "$target_dir" "$target_share" "$target_state" "$target_cache" &>/dev/null
-        mkdir -p "$target_dir" "$target_share" "$target_state" "$target_cache" &>/dev/null
-    else
-        echo "Operation cancelled."
-        return 2
-    fi
+    echo "Clearing existing Neovim configurations..."
+    rm -rf "$target_dir" "$target_share" "$target_state" "$target_cache" &>/dev/null
+    mkdir -p "$target_dir" "$target_share" "$target_state" "$target_cache" &>/dev/null
 
     # Copy the selected configuration to the target directories
-    if [[ -d "$config_path" ]]; then
-        cp -r "$config_path/." "$target_dir" > /dev/null 2>&1
-        echo "Successfully applied $selected_dir configuration."
-        bmshortcuts >/dev/null
-    else
-        echo "Configuration directory for $selected_dir does not exist."
-        return 3
+    if ! cp -r "$config_path/." "$target_dir"; then
+        echo "Failed to copy the $selected_dir configuration."
+        return 4
     fi
+    echo "Successfully applied $selected_dir configuration."
+    bmshortcuts >/dev/null
 
-    if [ "$whereami" = "ar" ]; then
+    if [ "$(whereami)" = "ar" ]; then
         chown -R "$USER:wheel" "/home/$USER/.config/nvim"
     fi
 }
@@ -694,31 +653,14 @@ function nvim_target_config() {
 ###########################################################################################
 ### --- PASS --- ###
 # otp
-function pass_otp() { pass otp uri -q $1; }
+function pass_otp() { pass otp uri -q "$1"; }
 
 # otp insert
-function pass_otp_insert() { pass otp insert $1; }
+function pass_otp_insert() { pass otp insert "$1"; }
 
 # copy pass qr code
 alias cpqr=pass_qr
 function pass_qr() { qrencode -o "$1".png -t png -Sv 40 < "$1".pgp; }
-
-
-###########################################################################################
-###########################################################################################
-### --- PASTE --- ###
-if ls "${ZPLUGINDIR:-${HOME}/.local/share/zsh}/zsh-autosuggestions" >/dev/null 2>&1; then
-    autoload -Uz url-quote-magic
-    function pasteinit() {
-        OLD_SELF_INSERT=${${(s.:.)widgets[self-insert]}[2,3]}
-        zle -N self-insert url-quote-magic
-    }
-    function pastefinish() {
-        zle -N self-insert $OLD_SELF_INSERT
-    }
-    zstyle :bracketed-paste-magic paste-init pasteinit
-    zstyle :bracketed-paste-magic paste-finish pastefinish
-fi
 
 
 ###########################################################################################
@@ -735,7 +677,7 @@ function def() {
 ###########################################################################################
 ### --- STOW --- ###
 # run stow script from dotfiles repo
-alias dstw=dotfeils_stw
+alias dstw=dotfiles_stw
 function dotfiles_stw() { "${XDG_DOTFILES_DIR:-${HOME}/.dotfiles}/$(whereami)/.local/bin/stw"; }
 
 

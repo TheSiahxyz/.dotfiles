@@ -34,7 +34,8 @@ show() {
 # text with no escape codes, which is what the clipboard wants and what makes
 # the sed below unnecessary on this path.
 fetch() {
-  curl -sfm 5 -o "$2" "${WTTRURL:-wttr.in}/$1?F${copy:+T}"
+  # A URL cannot hold spaces; wttr.in reads '+' as one ("New York").
+  curl -sfm 5 -o "$2" "${WTTRURL:-wttr.in}/$(printf '%s' "$1" | tr ' ' '+')?F${copy:+T}"
 }
 
 scratch() {

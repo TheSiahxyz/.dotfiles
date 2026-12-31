@@ -123,8 +123,8 @@ resolve_output() {
   FF_OVERWRITE=""
 
   [ -n "$_out" ] || die "-o requires a non-empty argument"
-  case "$_out" in
-    */) die "output cannot be a directory: $_out" ;;
+  case "${_out##*/}" in
+    '') die "output cannot be a directory: $_out" ;;
     *.*) ;;
     *)   _out="${_out}.${_default_ext}" ;;
   esac

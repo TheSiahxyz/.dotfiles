@@ -44,7 +44,7 @@ Options:
   -u           Keep forged iOS Safari UAs (by default, lines whose iOS version
                and Safari Version/ don't match are dropped)
 
-  -x PATTERN   Add extra exclude pattern (can be repeated)
+  -x PATTERN   Exclude lines containing this exact text (can be repeated)
                 e.g. -x bot -x 192.0.2.1
 
   -l N         Limit number of lines (default: 500)
@@ -285,14 +285,12 @@ if [ -f "$RESULTS_TMP" ] && [ -s "$RESULTS_TMP" ]; then
       DAYS=$(printf '%s' "$DATE_FILTER" | sed 's/^~//')
       if [ -n "$DAYS" ] && [ "$DAYS" -gt 0 ] 2>/dev/null; then
         START_DATE=$(date -d "$DAYS days ago" +%d/%b/%Y 2>/dev/null || date -v-${DAYS}d +%d/%b/%Y 2>/dev/null || echo "")
-        [ -z "$START_DATE" ] && START_DATE=""
       fi
     else
       # Single date mode: N means N days ago only
       DAYS="$DATE_FILTER"
       if [ -n "$DAYS" ] && [ "$DAYS" -ge 0 ] 2>/dev/null; then
         TARGET_DATE=$(date -d "$DAYS days ago" +%d/%b/%Y 2>/dev/null || date -v-${DAYS}d +%d/%b/%Y 2>/dev/null || echo "")
-        [ -z "$TARGET_DATE" ] && TARGET_DATE=""
       fi
     fi
   fi

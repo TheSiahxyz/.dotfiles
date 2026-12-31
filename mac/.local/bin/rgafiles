@@ -119,30 +119,27 @@ list_or_open_project_files() {
   project_paths="$HOME/.dotfiles $HOME/.local/src/suckless $HOME/Public/repos"
 
   # Use rga to find files containing the project tag across all project paths
-  rga_output=""
+  set --
   for path in $project_paths; do
-    if [ -d "$path" ]; then
-      rga_result=$(rga --follow --no-ignore --hidden --text --max-count=1 --files-with-matches --no-messages \
-        --glob '!**/.cache/*' \
-        --glob '!**/.git/*' \
-        --glob '!**/.github/*' \
-        --glob '!**/.next/*' \
-        --glob '!**/.venv/*' \
-        --glob '!**/build/*' \
-        --glob '!**/coverage/*' \
-        --glob '!**/dist/*' \
-        --glob '!**/node_modules/*' \
-        --glob '!**/target/*' \
-        --glob '!**/vendor/*' \
-        --glob '!**/venv/*' \
-        "$project_tag" "$path")
-      rga_output="$rga_output
-$rga_result"
-    fi
+    [ -d "$path" ] && set -- "$@" "$path"
   done
-
-  # Remove leading/trailing whitespace
-  rga_output=$(echo "$rga_output" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//;/^$/d')
+  rga_output=""
+  if [ $# -gt 0 ]; then
+    rga_output=$(rga --follow --no-ignore --hidden --text --max-count=1 --files-with-matches --no-messages \
+      --glob '!**/.cache/*' \
+      --glob '!**/.git/*' \
+      --glob '!**/.github/*' \
+      --glob '!**/.next/*' \
+      --glob '!**/.venv/*' \
+      --glob '!**/build/*' \
+      --glob '!**/coverage/*' \
+      --glob '!**/dist/*' \
+      --glob '!**/node_modules/*' \
+      --glob '!**/target/*' \
+      --glob '!**/vendor/*' \
+      --glob '!**/venv/*' \
+      "$project_tag" "$@")
+  fi
 
   # Check if any files were found
   if [ -z "$rga_output" ]; then

@@ -1,6 +1,6 @@
 #!/bin/sh
 
-completed_torrents=$(transmission-remote -n "$USER" -l | grep 100% | awk '{print $1}' | tr -d '*')
+completed_torrents=$(transmission-remote -n "$USER" -l | awk '$2 == "100%" {sub(/\*/, "", $1); print $1}')
 if [ -n "$completed_torrents" ]; then
   for torrent_id in $completed_torrents; do
     transmission-remote -n "$USER" -t "$torrent_id" -r

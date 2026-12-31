@@ -22,7 +22,7 @@ escbook="$(echo "$booktitle" | iconv -c -f UTF-8 -t ASCII//TRANSLIT | tr -d '[:p
   exit 1
 
 # Get the total number of tracks from the number of lines.
-total="$(wc -l <"$2")"
+total="$(grep -c '' "$2")"
 
 timecodes="$2"
 set -- ffmpeg -i "$inputaudio" -nostdin -y
@@ -41,6 +41,6 @@ done <"$timecodes"
 
 # Last track must be added out of the loop.
 file="$escbook/$(printf "%.2d" "$track")-$esctitle.$ext"
-set -- "$@" -metadata artist="$author" -metadata title="$title" -metadata album="$booktitle" -metadata year="$year" -metadata track="$track" -ss "$start" -vn -c copy "$file"
+set -- "$@" -metadata artist="$author" -metadata title="$title" -metadata album="$booktitle" -metadata year="$year" -metadata track="$track" -metadata total="$total" -ss "$start" -vn -c copy "$file"
 
 "$@"

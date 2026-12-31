@@ -71,10 +71,10 @@ js) node "$file" ;;
 m) octave "$file" ;;
 md)
   pandoc "$file" -s --pdf-engine=xelatex -V geometry:margin=2cm -o "${base}.pdf" || {
-    [ -x "$(command -v lowdown)" ] &&
-      lowdown --parse-no-intraemph "${file}" -Tms | groff -mpdfmark -ms -kept -T pdf >"${base}.pdf" ||
-      [ -x "$(command -v groffdown)" ] &&
-      groffdown -i "${file}" | groff -T pdf >"${base}.pdf" ||
+    { [ -x "$(command -v lowdown)" ] &&
+      lowdown --parse-no-intraemph "${file}" -Tms | groff -mpdfmark -ms -kept -T pdf >"${base}.pdf"; } ||
+      { [ -x "$(command -v groffdown)" ] &&
+        groffdown -i "${file}" | groff -T pdf >"${base}.pdf"; } ||
       pandoc -t ms --highlight-style="kate" -s -o "${base}.pdf" "${file}"
   }
   ;;

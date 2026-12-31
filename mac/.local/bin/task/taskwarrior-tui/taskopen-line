@@ -21,7 +21,7 @@ task_description="$*"
 
 # If a task description is provided, search for the line number containing that description
 if [ -n "$task_description" ]; then
-  new_line_number=$(grep -n -F "$task_description" "$file_path" | awk -F ':' '{print $1}' | head -n 1)
+  new_line_number=$(grep -n -F -- "$task_description" "$file_path" | awk -F ':' '{print $1}' | head -n 1)
   if [ -n "$new_line_number" ]; then
     line_number=$new_line_number
   fi

@@ -57,13 +57,8 @@ getYoutubeRss() {
 }
 
 getVimeoRss() {
-  local url="$1"
-  if echo "$url" | grep -q "/videos$"; then
-    feed_url=$(echo "$url" | sed 's/\/videos$//' | sed 's/\/$/\/rss/')
-  else
-    feed_url="${url}/videos/rss"
-  fi
-  echo "$feed_url"
+  local url="${1%/}"
+  echo "${url%/videos}/videos/rss"
 }
 
 getGithubRss() {

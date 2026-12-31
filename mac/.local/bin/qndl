@@ -106,13 +106,6 @@ get_url() {
   return 1
 }
 
-validate_url() {
-  case "$1" in
-  https://* | http://*) return 0 ;;
-  *) return 1 ;;
-  esac
-}
-
 get_type() {
   for _arg in "$@"; do
     case "$_arg" in
@@ -199,10 +192,10 @@ get_parts() {
   _url="$1"
   _cookies="$(get_cookies)"
   if [ -n "$_cookies" ]; then
-    yt-dlp --no-warnings --print '%(playlist_index)s|%(duration)s' \
+    yt-dlp --no-warnings --no-playlist --print '%(playlist_index)s|%(duration)s' \
       --cookies-from-browser "$_cookies" "$_url" 2>/dev/null
   else
-    yt-dlp --no-warnings --print '%(playlist_index)s|%(duration)s' "$_url" 2>/dev/null
+    yt-dlp --no-warnings --no-playlist --print '%(playlist_index)s|%(duration)s' "$_url" 2>/dev/null
   fi
 }
 
@@ -309,8 +302,9 @@ handle_playlist() {
   playlist)
     printf '%s\n' '--yes-playlist'
     if [ "$_download_type" = "video" ]; then
-      _channel="$(yt-dlp --print '%(channel)s' "$_url" 2>/dev/null | head -n 1 | sed 's/, /,/g;s/[\/:*?"<>| ]/-/g' | tr '[:upper:]' '[:lower:]')"
-      _playlist="$(yt-dlp --print '%(playlist_title)s' "$_url" 2>/dev/null | head -n 1 | sed 's/, /,/g;s/[\/:*?"<>| ]/-/g' | tr '[:upper:]' '[:lower:]')"
+      _names="$(yt-dlp --print '%(channel)s' --print '%(playlist_title)s' "$_url" 2>/dev/null | head -n 2 | sed 's/, /,/g;s/[\/:*?"<>| ]/-/g' | tr '[:upper:]' '[:lower:]')"
+      _channel="$(printf '%s\n' "$_names" | sed -n 1p)"
+      _playlist="$(printf '%s\n' "$_names" | sed -n 2p)"
       _subdir="${_channel}/${_playlist}"
       mkdir -p "${_output_dir}/${_subdir}"
       printf '%s\n' "${_output_dir}/${_subdir}/%(playlist_index)02d_%(title)s [%(id)s].%(ext)s"
@@ -446,6 +440,7 @@ download_video() {
       _offset=0
       printf '%s\n' "$_parts" | while IFS='|' read -r _idx _dur; do
         case "$_dur" in '' | NA) continue ;; esac
+        _dur="${_dur%.*}" # some sites report fractions of a second
 
         _part_start="$_offset"
         _part_end=$((_offset + _dur))
@@ -795,12 +790,10 @@ main() {
   case "$_type" in
   music)
     _url="$(get_url "$@")" || die "⛔ No URL provided" "Pass a URL or copy one to the clipboard."
-    validate_url "$_url" || die "⛔ Invalid URL format" "$_url"
     download_music "$_url"
     ;;
   video)
     _url="$(get_url "$@")" || die "⛔ No URL provided" "Pass a URL or copy one to the clipboard."
-    validate_url "$_url" || die "⛔ Invalid URL format" "$_url"
     download_video "$_url"
     ;;
   restore)

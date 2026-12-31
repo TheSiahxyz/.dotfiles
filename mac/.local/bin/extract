@@ -9,18 +9,15 @@ while getopts "hc" o; do case "${o}" in
   esac done
 shift $((OPTIND - 1))
 
-if [ -z "$extracthere" ]; then
-  archive="$(readlink -f "$*")" &&
-    directory=${archive%.*} &&
-    mkdir -p "$directory" &&
-    cd "$directory" || exit
-else
-  archive="$(readlink -f "$*")"
-fi
+archive="$(readlink -f "$*")"
 
 [ "$archive" = "" ] && printf 'Give archive to extract as argument.\n' && exit
 
 if [ -f "$archive" ]; then
+  if [ -z "$extracthere" ]; then
+    directory=${archive%.*}
+    mkdir -p "$directory" && cd "$directory" || exit
+  fi
   case "$archive" in
   *.tar.bz2 | *.tar.xz | *.tar.zst | *.tbz2 | *.txz) tar xvf "$archive" ;;
   *.tar.gz | *.tgz) tar xvzf "$archive" ;;

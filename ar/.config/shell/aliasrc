@@ -131,16 +131,16 @@ alias dkc='docker-compose'
 alias dkcu='docker-compose up'
 alias dkclean='docker ps -q -a -f status=exited | xargs -r docker rm && docker images -q -f dangling=true | xargs -r docker rmi'
 
-# dotbare
-alias dg='dotbare'
-alias dga='dotbare add'
-alias dgaa='dotbare add .'
-alias dgcm='dotbare commit -m'
-alias dgcam='dotbare commit -am'
-alias dgd='dotbare diff'
-alias dgl='dotbare log'
-alias dgp='dotbare push'
-alias dgst='dotbare status'
+# dotfiles repo, from any directory
+alias dg='git -C "${XDG_DOTFILES_DIR:-${HOME}/.dotfiles}"'
+alias dga='dg add'
+alias dgaa='dg add .'
+alias dgcm='dg commit -m'
+alias dgcam='dg commit -am'
+alias dgd='dg diff'
+alias dgl='dg log'
+alias dgp='dg push'
+alias dgst='dg status'
 
 # # ecryptfs
 # alias emt="echo "$(pass show encryption/ecryptfs)" | sudo mount -t ecryptfs "$1" "$2" \
@@ -278,7 +278,7 @@ alias msr='mysql -u si -p'
 alias mu='ncmpcpp'
 
 # network
-alias wi='sudo wifi-menu'
+alias wi='nmtui'
 alias p1='ping 1.1.1.1'
 alias p192='ping 192.168.0.1'
 alias p8='ping 8.8.8.8'
@@ -491,7 +491,7 @@ alias xauto='xrandr --auto'
 alias xoff='xset s off -dpms'
 
 # youtube-music
-alias ym='youtube-music'
+alias ym='setsid -f yt-music >/dev/null 2>&1'
 
 # zathura
 alias za='zathura'
