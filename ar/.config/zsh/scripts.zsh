@@ -429,8 +429,7 @@ function fetch_git_repos_status() {
         # keyring asks for its passphrase a single time. The fetches themselves
         # then never prompt. stdin is redirected because it holds this script.
         unlock_credentials() {
-            local dir url rest host
-            local -A seen
+            local dir url rest host seen=" " # no associative array: macOS has bash 3.2
             while read -r url; do
                 case "$url" in
                 http://* | https://*)
@@ -446,8 +445,8 @@ function fetch_git_repos_status() {
                 *:*) host="${url%%:*}" ;;
                 *) continue ;;
                 esac
-                [ -n "${seen[$host]}" ] && continue
-                seen[$host]=1
+                [[ "$seen" == *" $host "* ]] && continue
+                seen="$seen$host "
                 case "$host" in
                 http*://*) printf 'url=%s\n\n' "$host" | git credential fill ;;
                 *) git ls-remote "$url" HEAD </dev/null ;;
