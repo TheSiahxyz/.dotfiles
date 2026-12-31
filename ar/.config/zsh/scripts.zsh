@@ -358,9 +358,6 @@ function fetch_git_repos_status() {
             fi
         done
 
-        # Create an array to store the output
-        OUTPUT=()
-
         # Function to colorize only the Git status symbols
         colorize_git_status() {
             local status="$1"
@@ -410,32 +407,73 @@ function fetch_git_repos_status() {
         }
         update_time && update=true || update=false
 
-        # Loop through each directory and get the Git status
-        for DIR in "${TARGET_DIRECTORIES[@]}"; do
-            if [ -d "$DIR/.git" ]; then
-                cd "$DIR" || continue
+        # Fetch (if needed) and print the formatted status line of one repo
+        report_repo() {
+            local dir="$1" git_status
+            cd "$dir" || return
 
-                if $update; then
-                    if [ "$(basename "$DIR")" = ".password-store" ]; then
-                        pass git fetch >/dev/null 2>&1
-                    else
-                        git fetch --all --prune --jobs=10 >/dev/null 2>&1
-                    fi
+            if $update; then
+                if [ "$(basename "$dir")" = ".password-store" ]; then
+                    pass git fetch >/dev/null 2>&1
+                else
+                    git fetch --all --prune --jobs=10 >/dev/null 2>&1
                 fi
+            fi
 
-                # Get Git branch and status using __git_ps1
-                GIT_STATUS="$(__git_ps1 "%s" 2>/dev/null)$(fallback_upstream)"
+            # Get Git branch and status using __git_ps1
+            git_status="$(__git_ps1 "%s" 2>/dev/null)$(fallback_upstream)"
+            printf "%-20s %s\n" "$(colorize_git_status "$git_status")" "$dir"
+        }
 
-                # Colorize the Git status
-                COLORED_GIT_STATUS=$(colorize_git_status "$GIT_STATUS")
+        # Authenticate once per host before the parallel fetches, so an agent or
+        # keyring asks for its passphrase a single time. The fetches themselves
+        # then never prompt. stdin is redirected because it holds this script.
+        unlock_credentials() {
+            local dir url rest host
+            local -A seen
+            while read -r url; do
+                case "$url" in
+                http://* | https://*)
+                    rest="${url#*://}"
+                    host="${rest%%/*}"
+                    host="${url%%://*}://${host##*@}"
+                    ;;
+                ssh://*)
+                    rest="${url#*://}"
+                    host="${rest%%/*}"
+                    ;;
+                /* | file://*) continue ;;
+                *:*) host="${url%%:*}" ;;
+                *) continue ;;
+                esac
+                [ -n "${seen[$host]}" ] && continue
+                seen[$host]=1
+                case "$host" in
+                http*://*) printf 'url=%s\n\n' "$host" | git credential fill ;;
+                *) git ls-remote "$url" HEAD </dev/null ;;
+                esac >/dev/null 2>&1
+            done < <(for dir in "${TARGET_DIRECTORIES[@]}"; do
+                [ -d "$dir/.git" ] && git -C "$dir" remote -v | awk '$3 == "(fetch)" {print $2}'
+            done)
+        }
+        if $update; then
+            export GIT_TERMINAL_PROMPT=0
+            unlock_credentials
+            export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o BatchMode=yes"
+        fi
 
-                # Add formatted output with colored Git status and directory
-                OUTPUT+=("$(printf "%-20s %s" "$COLORED_GIT_STATUS" "$DIR")")
+        # Handle all repos in parallel; numbered files keep the output order
+        TMP_DIR=$(mktemp -d) || exit 1
+        trap 'rm -rf "$TMP_DIR"' EXIT
+        for i in "${!TARGET_DIRECTORIES[@]}"; do
+            if [ -d "${TARGET_DIRECTORIES[$i]}/.git" ]; then
+                report_repo "${TARGET_DIRECTORIES[$i]}" >"$TMP_DIR/$(printf "%04d" "$i")" &
             fi
         done
+        wait
 
         # Pass the output to fzf with multi-select enabled (-m)
-        SELECTED=$(printf "%s\n" "${OUTPUT[@]}" | fzf -m --ansi --layout=reverse)
+        SELECTED=$(cat "$TMP_DIR"/* | fzf -m --ansi --layout=reverse)
 
         # Filter out lines that do not end with a valid directory path and are not empty
         echo "$SELECTED" | awk '{if (NF > 1 && system("[ -d \""$NF"\" ]") == 0) print $NF}'
