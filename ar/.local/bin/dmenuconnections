@@ -10,6 +10,38 @@
 # 		networkmanager_dmenu (https://github.com/firecat53/networkmanager-dmenu)
 # 		btmenu               (https://github.com/cdown/btmenu)
 
+# List the networks, strongest first, and connect to the chosen one.
+connect_wifi() {
+  line=$(nmcli -c no -e no -t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list | awk '
+    {
+      split($0, f, ":")
+      ssid = substr($0, length(f[1] f[2] f[3]) + 4) # may contain colons
+      if (ssid == "") next
+      if (f[1] == "*") used[ssid] = 1
+      if (!(ssid in info)) { order[++n] = ssid; info[ssid] = sprintf("%3d%%  %s", f[2], f[3] == "" ? "open" : f[3]) }
+    }
+    END { for (i = 1; i <= n; i++) print (used[order[i]] ? "*" : " ") info[order[i]] "  " order[i] }' |
+    dmenu -i -l 20 -p Networks)
+  case "$line" in
+  "" | \**) return ;; # cancelled or already connected
+  *%*) ;;
+  *) return ;;
+  esac
+  security=${line#*%  } ssid=${line#*%  *  } security=${security%%  *}
+
+  if nmcli -t -e no -f NAME connection show | grep -qxF -- "$ssid" &&
+    nmcli -w 20 connection up id "$ssid" >/dev/null 2>&1; then
+    :
+  elif [ "$security" = open ]; then
+    nmcli -w 20 device wifi connect "$ssid" >/dev/null 2>&1
+  else
+    password=$(dmenu -P -p "Password for $ssid:" </dev/null)
+    [ -n "$password" ] || return
+    # --ask reads it from stdin, which keeps it out of the process list
+    printf '%s\n' "$password" | nmcli -w 20 --ask device wifi connect "$ssid" >/dev/null 2>&1
+  fi && notify-send "🛜 Wi-Fi" "Connected to $ssid" || notify-send "🛜 Wi-Fi" "Failed to connect to $ssid"
+}
+
 grep -q 'down' /sys/class/net/w*/operstate && wifiicon="❌"
 [ -z "${wifiicon+var}" ] && wifiicon=$(grep "^\s*w" /proc/net/wireless | awk '{ print "🛜", int($3 * 100 / 70) "%" }')
 
@@ -28,5 +60,5 @@ bluetooth)
   esac
   ;;
 network) networkmanager_dmenu ;;
-wifi) nmcli -c no d wifi list | tail -n +2 | sed 's/ \+/ /;s/Infra   [0-9]*/   /g;s/WPA. .*$//;s/Mbit\/s[[:space:]]*[0-9]*/Mbit\/s/g;s/Ad-Hoc  [0-9]*//g' | dmenu -i -l 20 -p Networks ;;
+wifi) connect_wifi ;;
 esac

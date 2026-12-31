@@ -17,6 +17,12 @@ else
 fi
 
 [ -z "${APP_NAME}" ] && exit 0
+case "${APP_NAME}" in
+. | .. | */*)
+  echo "Invalid app name: ${APP_NAME}" >&2
+  exit 1
+  ;;
+esac
 
 WINEPREFIX="${WINE_BASE}/${APP_NAME}"
 LAUNCHER="${HOME}/.local/bin/${APP_NAME}"
@@ -30,14 +36,19 @@ if [ -d "${WINEPREFIX}" ]; then
   echo "Removed: ${WINEPREFIX}"
 fi
 
-# Remove launcher script
-if [ -f "${LAUNCHER}" ]; then
+# Remove launcher script, but only the one wineinstaller wrote for this prefix:
+# another script in ~/.local/bin may have the same name
+if [ -f "${LAUNCHER}" ] && ! grep -qxF "export WINEPREFIX='${WINEPREFIX}'" "${LAUNCHER}"; then
+  echo "Kept: ${LAUNCHER} (not created by wineinstaller)"
+elif [ -f "${LAUNCHER}" ]; then
   rm -f "${LAUNCHER}"
   echo "Removed: ${LAUNCHER}"
 fi
 
 # Remove desktop entry
-if [ -f "${DESKTOP_FILE}" ]; then
+if [ -f "${DESKTOP_FILE}" ] && ! grep -qxF "Exec=${LAUNCHER}" "${DESKTOP_FILE}"; then
+  echo "Kept: ${DESKTOP_FILE} (not created by wineinstaller)"
+elif [ -f "${DESKTOP_FILE}" ]; then
   rm -f "${DESKTOP_FILE}"
   echo "Removed: ${DESKTOP_FILE}"
 fi

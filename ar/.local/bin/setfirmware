@@ -17,6 +17,6 @@ sudo -A cp "$firmwarepath/$(basename "$firmware")" "$mp/"
 [ -f "$firmwarepath/$(basename "$firmware")" ] || exit 1
 ls -la "$mp"
 [ -f "$mp/$(basename "$firmware")" ] || exit 1
-sudo -A umount "$mp"
-[ -e "$mp" ] && [ ! -s "$mp" ] && sudo -A rm -rf "$mp" || exit 1
+sudo -A umount "$mp" || exit 1
+sudo -A rmdir "$mp" || exit 1
 echo "Done!"

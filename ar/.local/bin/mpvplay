@@ -109,14 +109,21 @@ choose_url_quality() {
   esac
 }
 
-# Prompt for credentials and set url_auth_opt, used by both yt-dlp and mpv.
+# Prompt for credentials and write them as yt-dlp options to the file $1.
+# yt-dlp and mpv read them through fd 3, which still works once the file is
+# deleted, so the password never shows up in the process list.
 ask_credentials() {
   notify-send "Authentication required"
   username="$(echo | dmenu -i -p "Enter a username:")"
   [ -z "$username" ] && exit
   password="$(echo | dmenu -i -P -p "Enter a password:")"
   [ -z "$password" ] && exit
-  url_auth_opt="--ytdl-raw-options=username=$username,password=%${#password}%$password"
+  printf -- "--username '%s'\n--password '%s'\n" \
+    "$(printf '%s' "$username" | sed "s/'/'\\\\''/g")" \
+    "$(printf '%s' "$password" | sed "s/'/'\\\\''/g")" >"$1"
+  exec 3<"$1"
+  auth_config="/proc/$$/fd/3"
+  url_auth_opt="--ytdl-raw-options=config-locations=$auth_config"
 }
 
 play_url() {
@@ -130,8 +137,8 @@ play_url() {
   if ! json=$(yt-dlp --simulate --playlist-items 1 --dump-json "$url" 2>"$errfile"); then
     err=$(cat "$errfile")
     if echo "$err" | grep -qiE 'log[ -]?in|sign[ -]?in|authenticat|registered user|--username|--cookies|members[- ]?only|private'; then
-      ask_credentials
-      if ! json=$(yt-dlp --simulate --playlist-items 1 --dump-json --username "$username" --password "$password" "$url" 2>"$errfile"); then
+      ask_credentials "$errfile"
+      if ! json=$(yt-dlp --simulate --playlist-items 1 --dump-json --config-locations "$auth_config" "$url" 2>/dev/null); then
         notify-send "Failed to play $url" "Check your username or password"
         rm -f "$errfile"
         exit 1
@@ -158,12 +165,8 @@ play_media() {
     case "$_a" in --*) ;; *) _path="$_a" ;; esac
   done
   _mp=$(get_managed_mount "$_path")
-  if [ -n "$_mp" ]; then
-    mount_path "$_path"
-    play "$@" && unmount_path "$_mp" || exit
-  else
-    play "$@" || exit
-  fi
+  [ -n "$_mp" ] && mount_path "$_path" # cleanup unmounts it, if we mounted it
+  play "$@" || exit
 }
 
 play_playlist() {
@@ -174,11 +177,8 @@ play_playlist() {
   done <<EOF
 $MANAGED_MOUNTS
 EOF
-  if [ -n "$_mp" ]; then
-    play --playlist="$1" && unmount_path "$_mp" || exit
-  else
-    play --playlist="$1" || exit
-  fi
+  [ -n "$_mp" ] && mount_path "$_mp"
+  play --playlist="$1" || exit
 }
 
 make_tmp_playlist() {
