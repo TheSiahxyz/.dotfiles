@@ -57,17 +57,65 @@ for file in $editor_list; do set -- "$@" "$file"; done
 
 count=$#
 
+# First changed line of a file: unstaged changes first, then staged ones.
+first_change() {
+  dir=$(dirname -- "$1")
+  for cached in '' --cached; do
+    line=$(git -C "$dir" diff --no-ext-diff --no-color -U0 $cached -- "$1" 2>/dev/null |
+      sed -n 's/^@@ -[0-9,]* +\([0-9]*\).*/\1/p' | head -n 1)
+    [ -n "$line" ] && break
+  done
+  [ "${line:-0}" -gt 0 ] || line=1
+  printf '%s' "$line"
+}
+
+# With OPENFILES_GIT_JUMP set, each file opens at its first changed line. This
+# runs on VimEnter so it wins over the "restore last position" autocmd.
+jump_lua='
+local jumps = {}
+for line, path in vim.env.OPENFILES_JUMPS:gmatch("(%d+):([^\n]+)") do
+  jumps[path] = tonumber(line)
+end
+vim.env.OPENFILES_JUMPS = nil
+local function jump(win)
+  local buf = vim.api.nvim_win_get_buf(win)
+  local path = vim.uv.fs_realpath(vim.api.nvim_buf_get_name(buf))
+  local line = path and jumps[path]
+  if not line then return end
+  jumps[path] = nil
+  vim.api.nvim_win_set_cursor(win, { math.min(line, vim.api.nvim_buf_line_count(buf)), 0 })
+  vim.api.nvim_win_call(win, function() vim.cmd("normal! zvzz") end)
+end
+vim.api.nvim_create_autocmd("VimEnter", { once = true, callback = function()
+  for _, win in ipairs(vim.api.nvim_list_wins()) do jump(win) end
+  vim.api.nvim_create_autocmd("BufWinEnter", {
+    callback = function() jump(vim.api.nvim_get_current_win()) end,
+  })
+end })
+'
+
+edit() {
+  if [ -n "$OPENFILES_GIT_JUMP" ]; then
+    OPENFILES_JUMPS=$(for file in $editor_list; do printf '%s:%s\n' "$(first_change "$file")" "$file"; done)
+    export OPENFILES_JUMPS
+    unset OPENFILES_GIT_JUMP # keep it out of shells started inside the editor
+    ${EDITOR:-nvim} --cmd "lua $jump_lua" "$@"
+  else
+    ${EDITOR:-nvim} "$@"
+  fi
+}
+
 case "$count" in
 2)
-  ${EDITOR:-nvim} -O +'silent! normal g;' "$@" -c 'wincmd t'
+  edit -O +'silent! normal g;' "$@" -c 'wincmd t'
   ;;
 3)
-  ${EDITOR:-nvim} -O "$1" -c 'wincmd j' -c "silent! exe 'vsplit' fnameescape('$2')" -c "silent! exe 'split' fnameescape('$3')" -c 'wincmd t'
+  edit -O "$1" -c 'wincmd j' -c "silent! exe 'vsplit' fnameescape('$2')" -c "silent! exe 'split' fnameescape('$3')" -c 'wincmd t'
   ;;
 4)
-  ${EDITOR:-nvim} -O "$1" -c "silent! exe 'vsplit' fnameescape('$2')" -c "silent! exe 'split' fnameescape('$3')" -c 'wincmd h' -c "silent! exe 'split' fnameescape('$4')" -c 'wincmd t'
+  edit -O "$1" -c "silent! exe 'vsplit' fnameescape('$2')" -c "silent! exe 'split' fnameescape('$3')" -c 'wincmd h' -c "silent! exe 'split' fnameescape('$4')" -c 'wincmd t'
   ;;
 *)
-  ${EDITOR:-nvim} "$@"
+  edit "$@"
   ;;
 esac

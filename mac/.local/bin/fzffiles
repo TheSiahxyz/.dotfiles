@@ -100,6 +100,11 @@ files=$(fzf \
 # Check if any files were selected, and exit if not
 [ -z "$files" ] && exit 0
 
+# Only the git changes list (^u) has status icons: open those at the changed line.
+case "$files" in
+"📄 "* | "✏ "* | "✅ "* | "❌ "* | "🔀 "* | "❓ "*) export OPENFILES_GIT_JUMP=1 ;;
+esac
+
 files=$(printf '%s\n' "$files" | sed -e 's/^📄 //' -e 's/^✏ //' -e 's/^✅ //' -e 's/^❌ //' -e 's/^🔀 //' -e 's/^❓ //')
 
 # openfiles routes video/audio to mpv and everything else to the editor.
