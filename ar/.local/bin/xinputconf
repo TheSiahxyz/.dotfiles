@@ -1,7 +1,7 @@
 #!/bin/sh
 
 device_name="$(xinput list | grep '↳' | sed 's/.*↳ //g' | fzf)"
-[ -n "$device_name" ] && device_id="$(xinput list | grep -F "↳ $device_name" | sed -n 's/.*id=\([0-9]\+\).*/\1/p')" || exit
+[ -n "$device_name" ] && device_id="$(printf '%s\n' "$device_name" | sed -n 's/.*id=\([0-9]\+\).*/\1/p')" || exit
 
 show_matrix() {
   printf "%s\n" "$(xinput list-props "$device_id" | awk '/Coordinate Transformation Matrix/{print $0}' | sed 's/^[[:space:]]*//g')"
@@ -15,10 +15,10 @@ set_speeds() {
   printf "Set trackpoint scrolling speed: "
   read -r scroll_speed
 
-  prop_id=$(xinput list-props "$device_name" | awk '/Coordinate Transformation Matrix/ {match($0, /\(([0-9]+)\)/, a); print a[1]}')
+  prop_id=$(xinput list-props "$device_id" | awk '/Coordinate Transformation Matrix/ {match($0, /\(([0-9]+)\)/, a); print a[1]}')
 
   if [ -n "$prop_id" ]; then
-    xinput set-prop "$device_name" "$prop_id" "$speed, 0, 0, 0, $scroll_speed, 0, 0, 0, 1"
+    xinput set-prop "$device_id" "$prop_id" "$speed, 0, 0, 0, $scroll_speed, 0, 0, 0, 1"
     show_matrix
   else
     printf "Property ID for Coordinate Transformation Matrix not found.\n" >&2

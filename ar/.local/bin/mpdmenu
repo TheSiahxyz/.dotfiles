@@ -45,7 +45,7 @@ d_title() {
 }
 
 d_playlist() {
-  playlists=$(find "$playlist_dir" \( -type f -o -type l \) -name "*.m3u" -exec basename {} .m3u \;)
+  playlists=$(find "$playlist_dir" \( -type f -o -type l \) -name "*.m3u" -printf '%f\n' | sed 's/\.m3u$//')
 
   selected_playlist=$(echo "$playlists" | sort | dmenu -i -p "Select Playlist:" "${dmenu_args[@]}")
 

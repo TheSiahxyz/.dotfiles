@@ -22,9 +22,9 @@ turnonoffvpn() {
   esac
 }
 
-[ -n "$(cat /sys/class/net/tun*/operstate 2>/dev/null)" ] && {
+if [ -n "$(cat /sys/class/net/tun*/operstate 2>/dev/null)" ]; then
   turnonoffvpn off
-} || {
+else
   nmcli connection show "$THESIAH_VPN" >/dev/null 2>&1 || importvpn
   turnonoffvpn on
-}
+fi

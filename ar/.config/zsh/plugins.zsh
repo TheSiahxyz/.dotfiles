@@ -23,40 +23,39 @@ plugins=(
 ### --- Source Plugins --- ###
 # Check plugins
 zsh_check_plugins() {
-    installed="true"
+    local plugin missing=
     for plugin in "${plugins[@]}"; do
-        PLUGIN_NAME=$(echo "$plugin" | cut -d '/' -f 2)
-        [ "$ZPLUGINDIR" = "ohmyzsh" ] && ZPLUGINDIR="$PLUGIN_NAME"
-        PLUGIN_PATH="$ZPLUGINDIR/$PLUGIN_NAME"
-        [ -d "$PLUGIN_PATH" ] && zsh_source_plugin "$PLUGIN_NAME/$PLUGIN_NAME" || { installed="false"; break; }
+        [ -d "$ZPLUGINDIR/${plugin:t}" ] || missing=1
     done
-    [ "$installed" = "true" ] || zsh_add_plugins "${plugins[@]}"
+    if [ -n "$missing" ]; then
+        zsh_add_plugins "${plugins[@]}"
+    else
+        for plugin in "${plugins[@]}"; do
+            zsh_source_plugin "${plugin:t}/${plugin:t}"
+        done
+    fi
 }
 
 # Function to source plugin files
 zsh_source_plugin() {
+    local file ext
     for file in "$@"; do
-        if [ -f "$ZPLUGINDIR/$file.plugin.zsh" ] && echo "$file" | grep -vq "command-not-found/command-not-found"; then
-            . "$ZPLUGINDIR/$file.plugin.zsh"
-        elif echo "$file" | grep -q "command-not-found/command-not-found"; then
-            . "$ZPLUGINDIR/command-not-found/command-not-found.plugin.zsh"
-        elif [ -z "$ZPLUGINDIR/$file.plugin.zsh" ] && [ -f "$ZPLUGINDIR/$file.zsh" ]; then
-            . "$ZPLUGINDIR/$file.zsh"
-        fi
-        [ -f "$ZPLUGINDIR/$file.zsh-theme" ] && . "$ZPLUGINDIR/$file.zsh-theme" && . "${XDG_CONFIG_HOME:-${HOME}/.config}/shell/p10k"
+        for ext in plugin.zsh zsh zsh-theme; do
+            [ -f "$ZPLUGINDIR/$file.$ext" ] && { . "$ZPLUGINDIR/$file.$ext"; break; }
+        done
     done
 }
 
 # Function to add plugins
 zsh_add_plugins() {
     for plugin do
-        PLUGIN_NAME=$(echo "$plugin" | cut -d '/' -f 2)
+        PLUGIN_NAME="${plugin:t}"
         PLUGIN_PATH="$ZPLUGINDIR/$PLUGIN_NAME"
 
         if [ -d "$PLUGIN_PATH" ]; then
             zsh_source_plugin "$PLUGIN_NAME/$PLUGIN_NAME"
         else
-            ORG_NAME=$(echo "$plugin" | cut -d '/' -f 1)
+            ORG_NAME="${plugin:h}"
             case "$ORG_NAME" in
                 "ohmyzsh")
                     [ ! -d "$ZPLUGINDIR/oh-my-zsh" ] && git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git "$ZPLUGINDIR/oh-my-zsh" >/dev/null 2>&1
@@ -77,13 +76,13 @@ zsh_add_plugins() {
 
 # Function to sync plugins
 zsh_sync_plugins() {
-    ACTIVE_PLUGINS=$(grep '^[[:space:]]*"[^"]\+"' ~/.config/zsh/plugins.zsh | sed 's|.*/\([^/"]*\)".*|\1|')
+    ACTIVE_PLUGINS=("${plugins[@]:t}")
 
     for PLUGIN_DIR in "$ZPLUGINDIR"/*; do
         if [ -d "$PLUGIN_DIR" ]; then
-            PLUGIN_NAME=$(basename "$PLUGIN_DIR")
+            PLUGIN_NAME="${PLUGIN_DIR:t}"
 
-            echo "$ACTIVE_PLUGINS" | grep -q "$PLUGIN_NAME" || {
+            (( ${ACTIVE_PLUGINS[(Ie)$PLUGIN_NAME]} )) || {
                 echo "Removing unused plugin: $PLUGIN_NAME"
                 rm -rf "$PLUGIN_DIR"
             }

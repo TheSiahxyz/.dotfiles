@@ -18,15 +18,6 @@ _usage() {
 }
 
 ###########################################################
-#   Install Checker                                       #
-###########################################################
-
-_check_wine() {
-  WINE_EXE="$1"
-  ls "${WINE_EXE}" >/dev/null 2>&1
-}
-
-###########################################################
 #   Home Directory Linker                                 #
 ###########################################################
 
@@ -37,7 +28,8 @@ _link_home_dirs() {
   )"
 
   dirs="Desktop Documents Downloads Music Pictures Videos"
-  [ -n "${HOME_WINE}" ] && for dir in ${dirs}; do
+  [ -n "${HOME_WINE}" ] || return 0
+  for dir in ${dirs}; do
     [ -e "${HOME_WINE}/${dir}" ] && ! [ -L "${HOME_WINE}/${dir}" ] && rm -rf "${HOME_WINE}/${dir:?}"
     [ -L "${HOME_WINE}/${dir}" ] || ln -sf "${HOME}/${dir:?}" "${HOME_WINE}/${dir:?}"
   done
@@ -57,7 +49,7 @@ _install_wine() {
 
   echo "Installing ${APP_NAME}..."
   [ -d "${WINEPREFIX}" ] || mkdir -p "${WINEPREFIX}"
-  curl -L "${SRC_URL}" -o "${DST_FILE}"
+  curl -fL "${SRC_URL}" -o "${DST_FILE}"
   wineboot
   wine "${DST_FILE}" /S
   rm -f "${DST_FILE}"
@@ -94,7 +86,7 @@ _find_exe() {
     2>/dev/null \
     | awk '{ print gsub(/\//,"/"), $0 }' \
     | sort -n \
-    | awk '{ $1=""; sub(/^ /, ""); print }'
+    | cut -d' ' -f2-
 }
 
 ###########################################################
@@ -184,7 +176,6 @@ main() {
   WINE_EXE="$(_find_exe | head -n1)"
   if [ -z "${WINE_EXE}" ]; then
     _install_wine
-    _link_home_dirs
     WINE_EXE="$(_find_exe | head -n1)"
   else
     echo "Already installed: ${WINE_EXE}"

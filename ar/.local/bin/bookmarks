@@ -127,7 +127,6 @@ openinbrowser() {
   case "$1" in
   *bookmark*)
     case "$BROWSER" in
-    qutebrowser) bookmarks -o ;;
     *firefox* | *librewolf*)
       sqlite_query="
       SELECT substr(b.title, 1, $cols) || ' | ' || p.url AS bookmark
@@ -137,7 +136,7 @@ openinbrowser() {
       ORDER BY b.title;
       "
       ;;
-    *qutebrowser*) geturls && openwindow && exit ;;
+    *qutebrowser*) geturls && openwindow "${1%% *}" && exit ;;
     esac
     ;;
   *history*)

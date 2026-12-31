@@ -12,18 +12,25 @@ private_icon="🏠"
 suckless_icon="🛠"
 dotfiles_icon="⚙"
 
-# Function to parse Git status and format symbols
-get_git_status_symbols() {
+# Function to read a repository's state in one git call. Sets changes (formatted
+# symbols), unpushed and unpulled.
+read_repo_state() {
+  local ahead
+  read -r ahead unpulled changes < <(
   # no optional locks: this runs in the background and must not block git commands
-  git --no-optional-locks status --porcelain | awk '
+  git --no-optional-locks status --porcelain=v2 --branch --ahead-behind | awk '
     {
-        if ($1 == "??") {
+        if ($1 == "#") {
+            if ($2 == "branch.ab") { ahead = $3; behind = $4 }
+        } else if ($1 == "?") {
             changes["?"]++
-        } else if ($1 ~ /^[MADR]/) {
-            changes[substr($1, 1, 1)]++
+        } else {
+            sub(/^\./, "", $2) # unset index column
+            if ($2 ~ /^[MADR]/) changes[substr($2, 1, 1)]++
         }
     }
     END {
+        printf "%d %d ", ahead, -behind
         # Print in consistent order: M, A, D, R, ?
         if (changes["M"] > 0) printf "M%s", changes["M"]
         if (changes["A"] > 0) printf "A%s", changes["A"]
@@ -31,13 +38,11 @@ get_git_status_symbols() {
         if (changes["R"] > 0) printf "R%s", changes["R"]
         if (changes["?"] > 0) printf "?%s", changes["?"]
     }'
+  )
+  # git cherry leaves out merge commits, so ahead only says whether to ask it
+  unpushed=0
+  [ "$ahead" -gt 0 ] && unpushed=$(git cherry -v 2>/dev/null | wc -l)
 }
-
-# Function to check for unpushed commits
-get_unpushed_commits() { git cherry -v 2>/dev/null | wc -l; }
-
-# Function to check for unpulled commits
-get_unpulled_commits() { git rev-list --count HEAD..@{upstream} 2>/dev/null || echo 0; }
 
 # Function to check Git repository status for multiple repos
 check_multi_repo_status() {
@@ -50,9 +55,7 @@ check_multi_repo_status() {
     local repo_dir="${git_dir%/.git}"
     cd "$repo_dir" || continue
 
-    changes=$(get_git_status_symbols)
-    unpushed=$(get_unpushed_commits)
-    unpulled=$(get_unpulled_commits)
+    read_repo_state
 
     if [ -n "$changes" ] || [ "$unpushed" -gt 0 ] || [ "$unpulled" -gt 0 ]; then
       [ -n "$repo_status" ] && repo_status+=" "
@@ -76,9 +79,7 @@ check_single_repo_status() {
   if [ -d "$dir/.git" ]; then
     cd "$dir" || return
 
-    changes=$(get_git_status_symbols)
-    unpushed=$(get_unpushed_commits)
-    unpulled=$(get_unpulled_commits)
+    read_repo_state
 
     if [ -n "$changes" ] || [ "$unpushed" -gt 0 ] || [ "$unpulled" -gt 0 ]; then
       repo_status+="$icon$changes"

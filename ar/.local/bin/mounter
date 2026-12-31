@@ -303,15 +303,13 @@ case "$chosen" in
 📱*)
   notify-send "❗ Note" "Remember to allow file access on your phone now."
   number="${chosen%%:*}"
-  number="${chosen:1}" # This is a bashism.
+  number="${number:1}" # This is a bashism.
   phonename="$(escape "$chosen")"
   getmount "/media/$USER/$phonename"
   sudo -A simple-mtpfs -o allow_other -o fsname="simple-mtpfs-$(escape "$chosen")" --device "$number" "$mp" 2>/dev/null
   notify-send "🤖 Android Mounted." "Android device mounted to $mp."
   ;;
 🍎*)
-  number="${chosen%%:*}"
-  number="${chosen:1}" # This is a bashism.
   iphonename="$(escape "$chosen")"
   getmount "/media/$USER/$iphonename"
   sudo -A ifuse "$mp" 2>/dev/null

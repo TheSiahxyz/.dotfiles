@@ -106,15 +106,7 @@ function copybuffer () {
 }
 
 # Function to switch to the left tmux pane and maximize it
-function tmux_left_pane() {
-    export TMUX_PANE_DIRECTION="right"
-    if [[ $TMUX_PANE_DIRECTION == "right" ]]; then
-        tmux select-pane -L # Move to the left (opposite of right)
-    elif [[ $TMUX_PANE_DIRECTION == "bottom" ]]; then
-        tmux select-pane -U # Move to the top (opposite of bottom)
-    fi
-    tmux resize-pane -Z
-}
+function tmux_left_pane() { tmux select-pane -L \; resize-pane -Z; }
 
 
 ### --- GLOBAL --- ###

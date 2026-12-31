@@ -38,6 +38,7 @@ case "$selection" in
       exit 0
     fi
     ;;
+  "") exit 0 ;;
   *)
     # Individual package selected: Prompt to upgrade or open URL
     action=$(printf "Upgrade\nOpen URL" | dmenu -i -p "Package: $selection")
@@ -66,8 +67,7 @@ case "$selection" in
   ;;
 "AUR($aur_count)")
   # Show all upgradable AUR packages with "Upgrade All" option
-  aur_updates=$(printf "%s" "$yay_updates" | grep '^\[AUR\]')
-  selection=$(printf "Upgrade All\n%s" "$aur_updates" | dmenu -i -l 10 -p "AUR: Upgrade or Open URL:")
+  selection=$(printf "Upgrade All\n%s" "$yay_updates" | dmenu -i -l 10 -p "AUR: Upgrade or Open URL:")
   case "$selection" in
   "Upgrade All")
     if [ "$(printf "No\nYes" | dmenu -i -p 'Proceed with AUR upgrade?')" = "Yes" ]; then
@@ -80,6 +80,7 @@ case "$selection" in
       exit 0
     fi
     ;;
+  "") exit 0 ;;
   *)
     # Individual AUR package selected: Prompt to upgrade or open URL
     action=$(printf "Upgrade\nOpen URL" | dmenu -i -p "Package: $selection")

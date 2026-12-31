@@ -88,7 +88,10 @@ fi
 
 # Ethernet
 if [ "$SHOW_ETH" = 1 ]; then
-  if nmcli -t -f TYPE,STATE device | grep -qx 'ethernet:connected'; then
+  # nmcli is slow, so ask it only when some wired link (usb*: tethering) is not down.
+  if ! grep -qsv '^down$' /sys/class/net/[eu]*/operstate; then
+    ethericon="❎"
+  elif nmcli -t -f TYPE,STATE device | grep -qx 'ethernet:connected'; then
     ethericon="🌐"
   elif grep -q 'up' /sys/class/net/e*/operstate 2>/dev/null; then
     ethericon="🔌"
@@ -100,7 +103,9 @@ fi
 
 # TUN/VPN
 if [ "$SHOW_VPN" = 1 ]; then
-  [ -n "$(cat /sys/class/net/tun*/operstate 2>/dev/null)" ] && tunicon="🛰"
+  for tun in /sys/class/net/tun*; do
+    [ -e "$tun" ] && tunicon="🛰"
+  done
   [ -n "$tunicon" ] && icons="${icons}$tunicon "
 fi
 

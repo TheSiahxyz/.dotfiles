@@ -80,10 +80,12 @@ mount_luks() {
 
 # Using a loop over space-separated strings instead of an array
 sync_files() {
+  failed=0
   # top-level targets go directly under the backup path
   # (repos/.dotfiles and repos/suckless come from the second loop: keep them)
   for source in "$git_path" "$pass_path"; do
     rsync -vrazPlu --exclude=".music.txt" --exclude="/repos/.dotfiles" --exclude="/repos/suckless" --delete "$source" "$backup_path/" >/dev/null 2>&1 || {
+      failed=1
       echo "Failed to sync $(basename "$source")"
     }
   done
@@ -92,9 +94,11 @@ sync_files() {
   [ -d "$backup_path/repos" ] || mkdir -p "$backup_path/repos"
   for source in "$dot_path" "$suck_path"; do
     rsync -vrazPlu --exclude=".music.txt" --delete "$source" "$backup_path/repos/" >/dev/null 2>&1 || {
+      failed=1
       echo "Failed to sync $(basename "$source")"
     }
   done
+  return "$failed"
 }
 
 sync_root() {
@@ -149,11 +153,13 @@ sync_server() {
   rsync -vrazPlu --remove-source-files "$HOME/.cache/rootshortcutrc" "$THESIAH_SERVER:/root/.config/shell/" >/dev/null 2>&1
 
   # Adding custom shortcuts to root's shell configuration on the remote system
-  ssh "$THESIAH_SERVER" "echo 'web=\"cd /var/www && ls -A\" \\' >> /root/.config/shell/rootshortcutrc"
-  ssh "$THESIAH_SERVER" "echo 'wen=\"cd /var/www/nextcloud && ls -A\" \\' >> /root/.config/shell/rootshortcutrc"
-  ssh "$THESIAH_SERVER" "echo 'wep=\"cd /var/www/prosody && ls -A\" \\' >> /root/.config/shell/rootshortcutrc"
-  ssh "$THESIAH_SERVER" "echo 'wet=\"cd /var/www/thesiah && ls -A\" \\' >> /root/.config/shell/rootshortcutrc"
-  ssh "$THESIAH_SERVER" "echo 'gng=\"cd /etc/nginx/sites-available && ls -A\" \\' >> /root/.config/shell/rootshortcutrc"
+  ssh "$THESIAH_SERVER" "{
+    echo 'web=\"cd /var/www && ls -A\" \\'
+    echo 'wen=\"cd /var/www/nextcloud && ls -A\" \\'
+    echo 'wep=\"cd /var/www/prosody && ls -A\" \\'
+    echo 'wet=\"cd /var/www/thesiah && ls -A\" \\'
+    echo 'gng=\"cd /etc/nginx/sites-available && ls -A\" \\'
+  } >> /root/.config/shell/rootshortcutrc"
 
   # Sync Bash configuration
   rsync -vrazPlu --delete "$bash_path" "$THESIAH_SERVER:/root/.config/" >/dev/null 2>&1
@@ -181,25 +187,11 @@ sync_nextcloud() {
     return 1
   }
   rsync -vrazPlu --delete "$tmpdir/$base".tar.gz "$THESIAH_SERVER:/var/www/nextcloud/data/si@thesiah.xyz/files/backup/" >/dev/null 2>&1
+  status=$?
   ssh "$THESIAH_SERVER" "chown -R www-data:www-data /var/www/nextcloud/data/si@thesiah.xyz/files/backup" >/dev/null 2>&1
   ssh "$THESIAH_SERVER" "cd /var/www/nextcloud && sudo -u www-data ./occ files:scan --path="/si@thesiah.xyz/files"" >/dev/null 2>&1
   rm -r "$tmpdir"
-}
-
-handle_long_option() {
-  case $1 in
-  help)
-    usage
-    ;;
-  root)
-    echo "Sync root files..."
-    sync_root && echo "Success to sync root!" && echo "Done!" || error "Failed to back up root"
-    exit 0
-    ;;
-  *)
-    error "Unknown option: --$1"
-    ;;
-  esac
+  return "$status"
 }
 
 process_options() {
@@ -212,9 +204,6 @@ process_options() {
       echo "Sync root files..."
       sync_root && echo "Success to sync root!" && echo "Done!" || error "Failed to back up root"
       exit 0
-      ;;
-    --*)
-      handle_long_option "${1#--}"
       ;;
     -*)
       error "Unknown option: $1"

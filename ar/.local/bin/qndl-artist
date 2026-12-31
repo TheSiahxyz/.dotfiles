@@ -112,9 +112,11 @@ _retag_one() {
   [ "$_ro_pa" = "Unknown Artist" ] && _ro_pa=""
   [ "$_ro_pb" = "Unknown Album" ] && _ro_pb=""
 
-  _ro_ct="$(_tag_value "$_ro_f" title)"
-  _ro_ca="$(_tag_value "$_ro_f" artist)"
-  _ro_cb="$(_tag_value "$_ro_f" album)"
+  _ro_tags="$(ffprobe -v error -show_entries format_tags=title,artist,album \
+    -of default=noprint_wrappers=1 "$_ro_f" 2>/dev/null)"
+  _ro_ct="$(printf '%s\n' "$_ro_tags" | sed -n 's/^TAG:title=//p' | head -n 1)"
+  _ro_ca="$(printf '%s\n' "$_ro_tags" | sed -n 's/^TAG:artist=//p' | head -n 1)"
+  _ro_cb="$(printf '%s\n' "$_ro_tags" | sed -n 's/^TAG:album=//p' | head -n 1)"
 
   _ro_nt="$_ro_ct"; _ro_na="$_ro_ca"; _ro_nb="$_ro_cb"
   [ -z "$_ro_nt" ] && _ro_nt="$_ro_pt"
@@ -126,7 +128,7 @@ _retag_one() {
 
   if [ "$_ro_mode" = "apply" ]; then
     _ro_tmp="$(dirname "$_ro_f")/.qndl-retag-$$.mp3"
-    if ffmpeg -v error -y -i "$_ro_f" -map 0 -c copy \
+    if ffmpeg -nostdin -v error -y -i "$_ro_f" -map 0 -c copy \
         -metadata title="$_ro_nt" -metadata artist="$_ro_na" -metadata album="$_ro_nb" \
         "$_ro_tmp" 2>/dev/null && mv "$_ro_tmp" "$_ro_f"; then
       :
@@ -219,7 +221,7 @@ cmd_apply() {
   _art_dd="$(_primary_artist "$_art")"
   set -- -metadata album_artist="$_canon"
   [ -n "$_art_dd" ] && [ "$_art_dd" != "$_art" ] && set -- "$@" -metadata artist="$_art_dd"
-  if ffmpeg -v error -y -i "$_fp" -map 0 -c copy "$@" "$_tmp" 2>/dev/null &&
+  if ffmpeg -nostdin -v error -y -i "$_fp" -map 0 -c copy "$@" "$_tmp" 2>/dev/null &&
      mv "$_tmp" "$_fp"; then
     :
   else

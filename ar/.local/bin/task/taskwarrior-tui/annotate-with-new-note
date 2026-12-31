@@ -10,6 +10,7 @@ templates_dir="$HOME/Private/repos/Obsidian/SI/Resources/Templates"
 # Prompt for the new note name
 printf "Enter the name for the new note: "
 read -r new_note_name
+[ -z "$new_note_name" ] && echo "No name given. Exiting." && exit 1
 
 copy_note="$templates_dir/projects.md"
 filepath="$notes_dir/$new_note_name.md"

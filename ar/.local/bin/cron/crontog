@@ -14,7 +14,7 @@ if crontab -l 2>/dev/null | grep -qv '^#\|^$'; then
 else
   # If no active cronjobs are found, try re-enabling from saved file
   if [ -f "$cron_file" ]; then
-    crontab - <"$cron_file"
+    crontab - <"$cron_file" || exit 1
     rm "$cron_file"
     notify-send "🕓 Cronjobs re-enabled."
   else

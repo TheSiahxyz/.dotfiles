@@ -21,8 +21,8 @@ PDF) fetch && zathura "$tmpfile" >/dev/null 2>&1 ;;
 nsxiv) fetch && nsxiv -a "$tmpfile" >/dev/null 2>&1 ;;
 vim) fetch && setsid -f "$TERMINAL" -e "$EDITOR" "$tmpfile" >/dev/null 2>&1 ;;
 setbg)
-  curl -L -o "${XDG_CACHE_HOME:-$HOME/.cache}/pic" "$url"
-  xwallpaper --zoom "${XDG_CACHE_HOME:-$HOME/.cache}/pic" >/dev/null 2>&1
+  tmpfile="${XDG_CACHE_HOME:-$HOME/.cache}/pic"
+  fetch && xwallpaper --zoom "$tmpfile" >/dev/null 2>&1
   ;;
 browser) setsid -f "$BROWSER" "$url" >/dev/null 2>&1 ;;
 lynx) setsid -f "$TERMINAL" -e lynx "$url" >/dev/null 2>&1 ;;

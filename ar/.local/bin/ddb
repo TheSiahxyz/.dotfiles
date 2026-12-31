@@ -13,7 +13,7 @@ fi
 # Detect database type from image name
 detect_db_type() {
     case "$1" in
-        *postgres*|*postgresql*) echo "postgres" ;;
+        *postgres*) echo "postgres" ;;
         *mysql*|*mariadb*) echo "mysql" ;;
         *mongo*) echo "mongo" ;;
         *redis*) echo "redis" ;;
@@ -27,7 +27,7 @@ find_migration_dir_from_config() {
 
     # Try to find 'out' field in config file
     # Supports both single and double quotes: out: './drizzle', out: "./migrations"
-    out_dir=$(grep "out:" "$config_file" | \
+    out_dir=$(grep "out[\"']\{0,1\}:" "$config_file" | \
               sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/" | \
               head -1)
 
@@ -276,7 +276,8 @@ if [ "$MIGRATE_MODE" = 1 ]; then
                 echo "$part"
                 ;;
         esac
-    done | sort -rn -u > "$SELECTED_TMP"
+    done > "$SELECTED_TMP" # a bad part ends the script here (set -e)
+    sort -rn -u -o "$SELECTED_TMP" "$SELECTED_TMP"
 
     if [ ! -s "$SELECTED_TMP" ]; then
         echo "[ERROR] Invalid selection" >&2
@@ -347,7 +348,7 @@ if [ "$MIGRATE_MODE" = 1 ]; then
 else
     # Normal mode - ask for query or interactive shell
     echo -n "Enter query (or press Enter for interactive shell): "
-    read query
+    read -r query
 fi
 
 if [ -z "$query" ]; then
@@ -397,11 +398,10 @@ else
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
-                for qfile in $(ls "$QUERY_TMP_DIR"/*.sql | sort -n); do
+                for qfile in "$QUERY_TMP_DIR"/*.sql; do
                     fname=$(basename "$qfile" | sed 's/^[0-9]*_//')
                     echo "[INFO] Executing: $fname"
-                    docker exec -i "$container_id" psql -v ON_ERROR_STOP=1 -U "$user" -d "$db_name" < "$qfile"
-                    if [ $? -ne 0 ]; then
+                    if ! docker exec -i "$container_id" psql -v ON_ERROR_STOP=1 -U "$user" -d "$db_name" < "$qfile"; then
                         echo ""
                         echo "[ERROR] Migration failed: $fname" >&2
                         migrate_failed=1
@@ -415,10 +415,7 @@ else
                 fi
                 echo "[SUCCESS] All migrations executed successfully"
             else
-                docker exec -it "$container_id" psql -U "$user" -d "$db_name" -c "$query"
-                psql_exit=$?
-
-                if [ "$psql_exit" -eq 0 ]; then
+                if docker exec -it "$container_id" psql -U "$user" -d "$db_name" -c "$query"; then
                     echo ""
                     echo "[SUCCESS] Query executed successfully"
                 else
@@ -436,15 +433,10 @@ else
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
-                for qfile in $(ls "$QUERY_TMP_DIR"/*.sql | sort -n); do
+                for qfile in "$QUERY_TMP_DIR"/*.sql; do
                     fname=$(basename "$qfile" | sed 's/^[0-9]*_//')
                     echo "[INFO] Executing: $fname"
-                    if [ -n "$password" ]; then
-                        docker exec -i "$container_id" mysql -u"$user" -p"$password" ${db_name:+-D "$db_name"} < "$qfile"
-                    else
-                        docker exec -i "$container_id" mysql -u"$user" ${db_name:+-D "$db_name"} < "$qfile"
-                    fi
-                    if [ $? -ne 0 ]; then
+                    if ! docker exec -i "$container_id" mysql -u"$user" ${password:+-p"$password"} ${db_name:+-D "$db_name"} < "$qfile"; then
                         echo ""
                         echo "[ERROR] Migration failed: $fname" >&2
                         migrate_failed=1
@@ -458,13 +450,7 @@ else
                 fi
                 echo "[SUCCESS] All migrations executed successfully"
             else
-                if [ -n "$password" ]; then
-                    docker exec -it "$container_id" mysql -u"$user" -p"$password" ${db_name:+-D "$db_name"} -e "$query"
-                else
-                    docker exec -it "$container_id" mysql -u"$user" ${db_name:+-D "$db_name"} -e "$query"
-                fi
-
-                if [ $? -eq 0 ]; then
+                if docker exec -it "$container_id" mysql -u"$user" ${password:+-p"$password"} ${db_name:+-D "$db_name"} -e "$query"; then
                     echo ""
                     echo "[SUCCESS] Query executed successfully"
                 else
@@ -479,11 +465,10 @@ else
 
             if [ "$MIGRATE_MODE" = 1 ]; then
                 migrate_failed=0
-                for qfile in $(ls "$QUERY_TMP_DIR"/*.sql | sort -n); do
+                for qfile in "$QUERY_TMP_DIR"/*.sql; do
                     fname=$(basename "$qfile" | sed 's/^[0-9]*_//')
                     echo "[INFO] Executing: $fname"
-                    docker exec -i "$container_id" mongosh "$db_name" < "$qfile"
-                    if [ $? -ne 0 ]; then
+                    if ! docker exec -i "$container_id" mongosh "$db_name" < "$qfile"; then
                         echo ""
                         echo "[ERROR] Migration failed: $fname" >&2
                         migrate_failed=1
@@ -497,9 +482,7 @@ else
                 fi
                 echo "[SUCCESS] All migrations executed successfully"
             else
-                docker exec -it "$container_id" mongosh "$db_name" --eval "$query"
-
-                if [ $? -eq 0 ]; then
+                if docker exec -it "$container_id" mongosh "$db_name" --eval "$query"; then
                     echo ""
                     echo "[SUCCESS] Query executed successfully"
                 else

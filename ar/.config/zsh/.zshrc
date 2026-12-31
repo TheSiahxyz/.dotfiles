@@ -1,58 +1,46 @@
 #!/bin/zsh
 
 ### --- Prompt --- ###
+(( $+functions[colors] )) && unfunction colors  # scripts.zsh has its own `colors`; do not run it on re-source
 autoload -U colors && colors
 autoload -Uz add-zsh-hook vcs_info
 setopt prompt_subst
 add-zsh-hook precmd vcs_info
 PROMPT='%B%{$fg[red]%}[%{$fg[yellow]%}%n%{$fg[green]%}@%{$fg[blue]%}%M %{$fg[magenta]%}%~%{$fg[red]%}]%F{green}${vcs_info_msg_0_}%{$reset_color%}$%b '
 zstyle ':vcs_info:*' enable git
-zstyle ':vcs_info:*' check-for-changes true
-zstyle ':vcs_info:*' unstagedstr '*'
-zstyle ':vcs_info:*' stagedstr '+'
+zstyle ':vcs_info:*' check-for-changes false  # +vi-git-status sets %u and %c itself
 zstyle ':vcs_info:git:*' formats       "%{$fg[blue]%}(%{$fg[white]%}%b%{$fg[blue]%}:%r%{$fg[yellow]%}%u%m%{$fg[magenta]%}%c%{$fg[blue]%})"
 zstyle ':vcs_info:git:*' actionformats "%{$fg[blue]%}(%{$fg[white]%}%b%{$fg[blue]%}:%r%{$reset_color%}|%{$fg[red]%}%a%u%c%{$fg[blue]%})"
-zstyle ':vcs_info:git*+set-message:*' hooks git-untracked git-behind-upstream git-ahead-upstream git-diverged-upstream
-+vi-git-untracked() {
-    if [[ $(git rev-parse --is-inside-work-tree 2> /dev/null) == "true" ]] && \
-        git status --porcelain | grep -m 1 "^??" &>/dev/null
-    then
-        hook_com[misc]+="%{$fg[yellow]%}%%"
-    fi
-}
-+vi-git-behind-upstream() {
-    local upstream=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null)
-    if [[ -n "$upstream" ]] && [[ $(git rev-list HEAD..$upstream --count 2>/dev/null) -gt 0
-]]; then
-        hook_com[misc]+="%{$fg[red]%}<"
-    fi
-}
-+vi-git-ahead-upstream() {
-    local upstream=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null)
-    if [[ -n "$upstream" ]] && [[ $(git rev-list $upstream..HEAD --count 2>/dev/null) -gt 0
-]]; then
-        hook_com[misc]+="%{$fg[green]%}>"
-    fi
-}
-+vi-git-diverged-upstream() {
-    local upstream=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null)
-    [[ -z "$upstream" ]] && return
-    local ahead_count=$(git rev-list --count $upstream..HEAD 2>/dev/null)
-    local behind_count=$(git rev-list --count HEAD..$upstream 2>/dev/null)
-    if [[ "$ahead_count" -gt 0 && "$behind_count" -gt 0 ]]; then
-        hook_com[misc]+="%{$fg[white]%}<>"
-    fi
+zstyle ':vcs_info:git*+set-message:*' hooks git-status
+# Read every marker from a single `git status` call to keep the prompt fast:
+# * unstaged, + staged, % untracked, < behind, > ahead (<> diverged)
++vi-git-status() {
+    local line unstaged staged untracked
+    local -i ahead=0 behind=0
+    for line in ${(f)"$(git status --porcelain=v2 --branch --no-renames --ignore-submodules=dirty 2>/dev/null)"}; do
+        case $line in
+            '# branch.ab '*) ahead=${${line#*+}%% *} behind=${line##*-} ;;
+            [12u]' '*)
+                [[ $line[3] != . ]] && staged='+'
+                [[ $line[4] != . ]] && unstaged='*'
+                ;;
+            '? '*) untracked=1; break ;;    # untracked files are listed last
+        esac
+    done
+    hook_com[unstaged]=$unstaged
+    hook_com[staged]=$staged
+    [[ -n $untracked ]] && hook_com[misc]+="%{$fg[yellow]%}%%"
+    (( behind )) && hook_com[misc]+="%{$fg[red]%}<"
+    (( ahead )) && hook_com[misc]+="%{$fg[green]%}>"
+    return 0
 }
 
 ### --- ZSH --- ###
 # GnuPG
 unset SSH_AGENT_PID
-if [ "${gnupg_SSH_AUTH_SOCK_by:-0}" -ne $$ ]; then
-    export SSH_AUTH_SOCK="$(gpgconf --list-dirs agent-ssh-socket)"
-    gpgconf --launch gpg-agent
-fi
-export GPG_TTY="$(tty)"
-gpg-connect-agent updatestartuptty /bye >/dev/null
+[[ $SSH_AUTH_SOCK == */S.gpg-agent.ssh ]] || export SSH_AUTH_SOCK="$(gpgconf --list-dirs agent-ssh-socket)"
+export GPG_TTY=$TTY
+gpg-connect-agent updatestartuptty /bye &>/dev/null &!   # also starts the agent
 
 # Options
 stty -ixon  # Disable Ctrl+S and Ctrl+Q flow control
@@ -67,9 +55,7 @@ unsetopt bad_pattern
 HISTSIZE=10000000
 SAVEHIST=10000000
 HISTFILE="${XDG_DATA_HOME:-${HOME}/.local/share}/history/sh_history"
-setopt inc_append_history
-setopt appendhistory
-setopt share_history
+setopt share_history    # also appends each command immediately
 setopt hist_ignore_all_dups
 setopt hist_ignore_space    # ignores all commands starting with a blank space! Usefull for passwords
 
@@ -77,11 +63,11 @@ setopt hist_ignore_space    # ignores all commands starting with a blank space! 
 ZSH_AUTOSUGGEST_PARTIAL_ACCEPT_WIDGETS+=(vi-forward-char forward-char)
 ZSH_AUTOSUGGEST_ACCEPT_WIDGETS=(${ZSH_AUTOSUGGEST_ACCEPT_WIDGETS:#(vi-forward-char|forward-char)})
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=60'
-zstyle :bracketed-paste-magic paste-init pasteinit
-zstyle :bracketed-paste-magic paste-finish pastefinish
 
 
 ### --- Autoload compinit and run it --- ###
+typeset -U fpath
+[ -d "$ZPLUGINDIR/zsh-completions/src" ] && fpath+=("$ZPLUGINDIR/zsh-completions/src")  # must precede compinit
 autoload -Uz compinit       # Autoload compinit
 _comp_options+=(globdots)   # Include hidden files in completion
 compinit                    # Initialize completion system
@@ -92,28 +78,23 @@ zmodload -i zsh/parameter   # Load last command output
 zstyle ':completion:*' menu select  # selectable menu
 zstyle ':completion:*' matcher-list 'm:{[:lower:][:upper:]-_}={[:upper:][:lower:]_-}' 'r:|=*' 'l:|=* r:|=*'     # case insensitive completion
 zstyle ':completion:*' special-dirs true    # Complete . and .. special directories
-zstyle ':completion:*' list-colors ''   # colorize completion lists
 zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#) ([0-9a-z-]#)*=01;34=0=01'    # colorize kill list
 
 # fzf-tab
 zstyle ':completion:*:git-checkout:*' sort false    # disable sort when completing `git checkout`
 zstyle ':completion:*:descriptions' format '[%d]'   # set descriptions format to enable group support
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}   # set list-colors to enable filename colorizing
-zstyle ':fzf-tab:complete:cd:*' fzf-preview 'exa -1 --color=always $realpath'   # preview directory's content with exa when completing cd
+zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always $realpath'   # preview directory's content with eza when completing cd
 zstyle ':fzf-tab:*' switch-group ',' '.'    # switch group using `,` and `.`
 
 
 ### --- Load ZSH Configs, Aliases, Functions, and Shortcuts --- ###
 # NOTE: the sequence of sourcing files is strict. Be careful to change the sequence.
-[ -f "${ZDOTDIR:-${HOME}/.config/zsh}/git.zsh" ] && source "${ZDOTDIR:-${HOME}/.config/zsh}/git.zsh"
-[ -f "${ZDOTDIR:-${HOME}/.config/zsh}/p10k.zsh" ] && source "${ZDOTDIR:-${HOME}/.config/zsh}/p10k.zsh"
-[ -f "${ZDOTDIR:-${HOME}/.config/zsh}/autocomplete.zsh" ] && source "${ZDOTDIR:-${HOME}/.config/zsh}/autocomplete.zsh"
-[ -f "${ZDOTDIR:-${HOME}/.config/zsh}/scripts.zsh" ] && source "${ZDOTDIR:-${HOME}/.config/zsh}/scripts.zsh"
-[ -f "${ZDOTDIR:-${HOME}/.config/zsh}/keymaps.zsh" ] && source "${ZDOTDIR:-${HOME}/.config/zsh}/keymaps.zsh"
-[ -f "${ZDOTDIR:-${HOME}/.config/zsh}/plugins.zsh" ] && source "${ZDOTDIR:-${HOME}/.config/zsh}/plugins.zsh"
-[ -f "${ZDOTDIR:-${HOME}/.config/zsh}/packages.zsh" ] && source "${ZDOTDIR:-${HOME}/.config/zsh}/packages.zsh"
-[ -f "${XDG_CONFIG_HOME:-${HOME}/.config}/shell/aliasrc" ] && source "${XDG_CONFIG_HOME:-${HOME}/.config}/shell/aliasrc"
-[ -f "${XDG_CONFIG_HOME:-${HOME}/.config}/shell/git-aliasrc" ] && source "${XDG_CONFIG_HOME:-${HOME}/.config}/shell/git-aliasrc"
-[ -f "${XDG_CONFIG_HOME:-${HOME}/.config}/shell/shortcutrc" ] && source "${XDG_CONFIG_HOME:-${HOME}/.config}/shell/shortcutrc"
-[ -f "${XDG_CONFIG_HOME:-${HOME}/.config}/shell/shortcutenvrc" ] && source "${XDG_CONFIG_HOME:-$HOME/.config}/shell/shortcutenvrc"
-[ -f "${XDG_CONFIG_HOME:-${HOME}/.config}/shell/zshnameddirrc" ] && source "${XDG_CONFIG_HOME:-${HOME}/.config}/shell/zshnameddirrc"
+zshrc_files=("${ZDOTDIR:-${HOME}/.config/zsh}"/{git,autocomplete,scripts,keymaps,plugins,packages}.zsh)
+# p10k.zsh only configures the powerlevel10k theme
+[ -d "$ZPLUGINDIR/powerlevel10k" ] && zshrc_files=("${ZDOTDIR:-${HOME}/.config/zsh}/p10k.zsh" $zshrc_files)
+zshrc_files+=("${XDG_CONFIG_HOME:-${HOME}/.config}"/shell/{aliasrc,git-aliasrc,shortcutrc,shortcutenvrc,zshnameddirrc})
+for zshrc_file in $zshrc_files; do
+    [ -f "$zshrc_file" ] && source "$zshrc_file"
+done
+unset zshrc_file zshrc_files

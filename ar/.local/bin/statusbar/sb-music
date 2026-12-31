@@ -18,7 +18,7 @@ export MPD_HOST
 # ...) still need room for when they do fire. Raise it only alongside stext.
 BLOCK_MAX_BYTES=80
 
-max_chars="$(grep 'MAX_BLOCK_OUTPUT_LENGTH' ~/.local/src/suckless/dwmblocks/config.def.h | awk '{print $3}')"
+max_chars="$(awk '/MAX_BLOCK_OUTPUT_LENGTH/ {print $3}' ~/.local/src/suckless/dwmblocks/config.def.h)"
 max_chars="${max_chars:-50}"
 max_bytes="$BLOCK_MAX_BYTES"
 
@@ -63,25 +63,26 @@ status() {
   local fields fixed_chars fixed_bytes share_chars share_bytes
   local artist_chars artist_bytes title_chars title_bytes
 
-  case "$(mpc status %state%)" in
+  local state single random repeat
+  { read -r state; read -r single; read -r random; read -r repeat; read -r current_time; read -r total_time; } < <(
+    mpc status '%state%\n%single%\n%random%\n%repeat%\n%currenttime%\n%totaltime%' 2>/dev/null
+  )
+
+  case "$state" in
   "playing") prefix="🎵" ;;
   "paused") prefix="⏸" ;;
   *) return ;;
   esac
 
   indicators=""
-  [ "$(mpc status %single%)" = "on" ] && indicators="${indicators}🔂"
-  [ "$(mpc status %random%)" = "on" ] && indicators="${indicators}🔀"
-  [ "$(mpc status %repeat%)" = "on" ] && indicators="${indicators}🔁"
+  [ "$single" = "on" ] && indicators="${indicators}🔂"
+  [ "$random" = "on" ] && indicators="${indicators}🔀"
+  [ "$repeat" = "on" ] && indicators="${indicators}🔁"
 
   elapsed=""
   case "$signal" in
   0) ;;
-  [1-9]*)
-    current_time=$(mpc status %currenttime%)
-    total_time=$(mpc status %totaltime%)
-    elapsed=" ${current_time:+$current_time/}$total_time"
-    ;;
+  [1-9]*) elapsed=" ${current_time:+$current_time/}$total_time" ;;
   *) return ;;
   esac
 
@@ -130,37 +131,26 @@ status() {
   echo "$prefix${artist:+$artist${title:+ - }}$title$elapsed$indicators"
 }
 
+is_ytmusic() { grep -qi "youtube-music\|pear-desktop" "/proc/$1/cmdline" 2>/dev/null; }
+
 playerctl_status() {
   command -v playerctl >/dev/null 2>&1 || return
 
   local output="" player
   while IFS= read -r player; do
+    # Only the YouTube Music desktop app is shown. It registers as chromium.
+    [[ "$player" == chromium.instance* ]] || continue
+    is_ytmusic "${player#chromium.instance}" || continue
+
     local player_status
     player_status=$(playerctl --player="$player" status 2>/dev/null) || continue
 
-    local play_icon
-    case "${player%%.*}" in
-    spotify | rhythmbox | audacious | clementine | strawberry) play_icon="🎵" ;;
-    vlc | mpv | totem | celluloid) play_icon="🎬" ;;
-    firefox | chromium | chrome) play_icon="📺" ;;
-    *) play_icon="▶" ;;
-    esac
-
     local prefix
     case "$player_status" in
-    "Playing") prefix="$play_icon" ;;
+    "Playing") prefix="📺" ;;
     "Paused") prefix="⏸" ;;
     *) continue ;;
     esac
-
-    if [[ "$player" == chromium.instance* ]]; then
-      local pid proc_name
-      pid="${player#chromium.instance}"
-      proc_name=$(cat /proc/"$pid"/cmdline 2>/dev/null | tr '\0' '\n' | grep -i "youtube-music\|pear-desktop" | head -1)
-      [ -n "$proc_name" ] || continue
-    else
-      continue
-    fi
 
     local artist title
     artist=$(playerctl --player="$player" metadata artist 2>/dev/null)
@@ -217,10 +207,7 @@ playerctl_status() {
   echo "$output"
 }
 
-mpd_output=""
-if ps -C mpd >/dev/null 2>&1 && ! mpc status %state% 2>/dev/null | grep -q "stopped"; then
-  mpd_output=$(status)
-fi
+mpd_output=$(status)
 
 # Both sources share one block, so the browser player gets what mpd left over
 # rather than a second full budget.
@@ -247,9 +234,7 @@ case $BLOCK_BUTTON in
   mpc toggle 2>/dev/null
   while IFS= read -r player; do
     if [[ "$player" == chromium.instance* ]]; then
-      pid="${player#chromium.instance}"
-      proc_name=$(cat /proc/"$pid"/cmdline 2>/dev/null | tr '\0' '\n' | grep -i "youtube-music\|pear-desktop" | head -1)
-      [ -n "$proc_name" ] && playerctl --player="$player" play-pause 2>/dev/null
+      is_ytmusic "${player#chromium.instance}" && playerctl --player="$player" play-pause 2>/dev/null
     fi
   done < <(playerctl -l 2>/dev/null)
   ;;

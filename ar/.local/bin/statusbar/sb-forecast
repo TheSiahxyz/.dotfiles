@@ -174,12 +174,13 @@ getdesc() {
 }
 
 showweather() {
-  case "$(gettemp)" in
+  temp=$(gettemp)
+  case "$temp" in
   -[0-9]* | 0) icon="🥶" ;;        # Temperature <= 0
   [1-9] | [1-2][0-9]) icon="🌞" ;; # Temperature 1–29
   3* | [4-9]*) icon="🥵" ;;        # Temperature >= 30
   esac
-  [ -n "$(gettemp)" ] && echo "$icon$(gettemp)°"
+  [ -n "$temp" ] && echo "$icon$temp°"
 }
 
 # Resolve the current location to a "Place, Country" name via BigDataCloud reverse
@@ -453,7 +454,7 @@ case $BLOCK_BUTTON in
   ;;
 2)
   [ ! -f "$radarloc" ] && pickloc && getdoppler
-  [ $(($(date '+%s') - $(stat -c %Y "$doppler"))) -gt "$secs" ] && getdoppler
+  [ $(($(date '+%s') - $(stat -c %Y "$doppler" 2>/dev/null || echo 0))) -gt "$secs" ] && getdoppler
   showdoppler
   ;;
 3)

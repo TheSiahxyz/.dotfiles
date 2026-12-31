@@ -16,11 +16,7 @@ grep -q 'down' /sys/class/net/w*/operstate && wifiicon="❌"
 grep -qx up /sys/class/net/e*/operstate && ethicon="🌐" || ethicon="❎"
 wifi=$(printf "%s %s" "${wifiicon}" "${ethicon}")
 
-if [ -n "${wifi}" ]; then
-  choice=$(printf 'bluetooth\nnetwork\nwifi' | dmenu -i -p "${wifi}")
-else
-  choice=$(printf 'bluetooth\nnetwork\nwifi' | dmenu -i -p 'Connect:')
-fi
+choice=$(printf 'bluetooth\nnetwork\nwifi' | dmenu -i -p "${wifi}")
 
 case "${choice}" in
 bluetooth)

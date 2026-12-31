@@ -9,7 +9,8 @@ fi
 set -e
 
 # Calculate the seconds until the given date
-secsUntil=$(expr "$(date +%s -d "$*")" - "$(date +%s)")
+target=$(date +%s -d "$*")
+secsUntil=$((target - $(date +%s)))
 
 # Calculate minutes and hours
 minutesUntil=$(echo "scale=1; $secsUntil/60" | bc)

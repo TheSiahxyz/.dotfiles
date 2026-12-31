@@ -32,7 +32,7 @@ names=$(echo "$cameras" | cut -d '|' -f1)
 choice=$(echo "$names" | dmenu -i -p 'Choose a camera:')
 
 # Find corresponding /dev/video* device
-camera=$(echo "$cameras" | awk -F '|' -v sel="$choice" '$1 == sel {print $2}')
+camera=$(echo "$cameras" | awk -F '|' -v sel="$choice" '$1 == sel {print $2; exit}')
 
 # If no selection, exit
 [ -z "$camera" ] && exit 1

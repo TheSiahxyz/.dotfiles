@@ -15,19 +15,14 @@ if [ ! -f "$out" ]; then
   exit 1
 fi
 
-ssh "$server" "mkdir -p '$dest'"
+# shellcheck disable=SC2086 # options are meant to split
+ssh ${THESIAH_SSH_OPTS:-} "$server" "mkdir -p '$dest'"
 
 # Sync the whole built site to the web root. No --delete: files already on
 # the server are never removed, only added or updated.
-if [ -n "${THESIAH_SSH_OPTS:-}" ]; then
-  rsync -azv --update --itemize-changes --stats \
-    -e "ssh $THESIAH_SSH_OPTS" \
-    "$src" "$server:$dest"
-else
-  rsync -azv --update --itemize-changes --stats \
-    "$src" "$server:$dest"
-fi
+rsync -azv --update --itemize-changes --stats \
+  -e "ssh ${THESIAH_SSH_OPTS:-}" \
+  "$src" "$server:$dest"
 
-ssh "$server" "find '$dest' -name index.html -type f -exec chmod 644 {} +"
-
-cd - >/dev/null
+# shellcheck disable=SC2086
+ssh ${THESIAH_SSH_OPTS:-} "$server" "find '$dest' -name index.html -type f -exec chmod 644 {} +"

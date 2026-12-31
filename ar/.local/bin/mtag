@@ -74,6 +74,8 @@ done
   printf 'mtag: not a directory: %s\n' "$SCAN" >&2
   exit 1
 }
+# Absolute, so "mtag ." inside the music dir still sees the artist/album folders.
+SCAN="$(CDPATH='' cd -- "$SCAN" && pwd)" || exit 1
 
 # --- helpers ----------------------------------------------------------------
 is_known() {
@@ -97,10 +99,15 @@ reldisp() {
   esac
 }
 
-get_tag() {
-  # get_tag <file> <tag-name>
-  ffprobe -v error -show_entries "format_tags=$2" \
-    -of default=nw=1:nk=1 "$1" 2>/dev/null | head -n 1
+get_tags() {
+  # Print the title, artist and album tags of a file, one per line.
+  ffprobe -v error -show_entries format_tags=title,artist,album \
+    -of default=nw=1 "$1" 2>/dev/null | awk '
+      match($0, /^TAG:[A-Za-z]+=/) {
+        k = tolower(substr($0, 5, RLENGTH - 5))
+        if (!(k in v)) v[k] = substr($0, RLENGTH + 1)
+      }
+      END { print v["title"]; print v["artist"]; print v["album"] }'
 }
 
 get_vid() {
@@ -113,7 +120,8 @@ get_vid() {
 # --- main loop --------------------------------------------------------------
 _list="$(mktemp)"
 _titlemap="$(mktemp)"
-trap 'rm -f "$_list" "$_titlemap"' EXIT INT TERM
+trap 'rm -f "$_list" "$_titlemap"' EXIT
+trap 'exit 130' INT TERM
 find "$SCAN" -type f -name '*.mp3' | sort >"$_list"
 
 _total=0
@@ -170,9 +178,13 @@ while IFS= read -r f; do
   # Single style: no real album -> album is the title.
   [ -n "$album" ] || album="$title"
 
-  old_title="$(get_tag "$f" title)"
-  old_artist="$(get_tag "$f" artist)"
-  old_album="$(get_tag "$f" album)"
+  {
+    IFS= read -r old_title
+    IFS= read -r old_artist
+    IFS= read -r old_album
+  } <<EOF
+$(get_tags "$f")
+EOF
 
   # What would actually change? (artist only counts when we have a value)
   diff=0
@@ -219,7 +231,7 @@ while IFS= read -r f; do
   # the embedded source URL, etc.) untouched — only the listed tags change.
   if [ "$diff" -eq 1 ]; then
     tmp="${f%.mp3}.mtag.$$.mp3"
-    set -- ffmpeg -v error -y -i "$f" -map 0 -c copy -id3v2_version 3 \
+    set -- ffmpeg -nostdin -v error -y -i "$f" -map 0 -c copy -id3v2_version 3 \
       -metadata "title=$title" -metadata "album=$album"
     [ -n "$artist" ] && set -- "$@" -metadata "artist=$artist"
     set -- "$@" "$tmp"
@@ -292,12 +304,11 @@ if [ -s "$_titlemap" ] && [ -f "$TITLES" ]; then
     }
     END { for (i = 1; i <= n; i++) { id = order[i]; if (!(id in seen)) print id "\t" map[id] } }
   ' "$_titlemap" "$TITLES" >"$_tnew"
-  if cmp -s "$_tnew" "$TITLES"; then
-    rm -f "$_tnew"
-  else
-    mv "$_tnew" "$TITLES"
+  if ! cmp -s "$_tnew" "$TITLES"; then
+    cat "$_tnew" >"$TITLES" # keeps the file's mode, unlike mv from mktemp
     printf 'mtag: synced labels in %s\n' "$(reldisp "$TITLES")"
   fi
+  rm -f "$_tnew"
 fi
 
 if command -v mpc >/dev/null 2>&1; then

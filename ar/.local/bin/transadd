@@ -15,7 +15,7 @@ pidof transmission-daemon >/dev/null || {
 
 directory="$HOME/Torrents"
 
-[ "$1" = "-l" ] && {
+if [ "$1" = "-l" ]; then
   URL=$(xclip -selection clipboard -o)
   case "$URL" in
   http://* | https://* | magnet:?*)
@@ -25,12 +25,14 @@ directory="$HOME/Torrents"
   *)
     added_torrents=$(transmission-remote -l | grep -vE '^ *ID|^Sum' | awk '{print $NF}' | sed 's/\.torrent$//')
     filtered_files=$(ls "$directory"/*.torrent 2>/dev/null | sed "s|^$directory/||" | sed 's/\.torrent$//' | { [ -n "$added_torrents" ] && grep -vF "$added_torrents" || cat; })
-    [ -n "$filtered_files" ] && {
+    if [ -n "$filtered_files" ]; then
       choice=$(echo "$filtered_files" | dmenu -i -l 20 -p "Select Torrent:")
       [ -n "$choice" ] && transmission-remote -a "$directory/$choice.torrent" && notify-send "🔽 Torrent added." && sigstatus
-    } || notify-send "🤷 No new torrent found."
+    else
+      notify-send "🤷 No new torrent found."
+    fi
     ;;
   esac
-} || {
+else
   transmission-remote -a "$@" && notify-send "🔽 Torrent added." "$TR_TORRENT_NAME" && sigstatus
-}
+fi

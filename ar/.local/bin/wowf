@@ -80,6 +80,7 @@ lutris_game_dir() {
     $3 == slug { print $5; exit }'
 }
 
+# Leaves the install directory in $dir for the steps after it.
 install_battlenet() {
   dir=$(lutris_game_dir)
   [ -n "$dir" ] && [ -d "$dir" ] && return 0
@@ -97,8 +98,7 @@ install_battlenet() {
 
 # Start Battle.net in the shared prefix; extra args are passed to the launcher.
 run_battlenet() {
-  prefix=$(lutris_game_dir)
-  prefix=${prefix:-$DEFAULT_PREFIX}
+  prefix=${dir:-$DEFAULT_PREFIX}
   cd "$prefix" || die "Cannot enter prefix: $prefix"
   # ntsync uses one fd per sync object; with a low hard nofile limit (4096 on
   # non-systemd distros) Battle.net dies with "DuplicateHandle ... Too many open files".
@@ -111,7 +111,6 @@ run_battlenet() {
 }
 
 check_wow() {
-  dir=$(lutris_game_dir)
   [ -f "${dir:-$DEFAULT_PREFIX}/$WOW_EXE_REL" ] && return 0
   [ "$CHECK_ONLY" -eq 1 ] && {
     printf '[WoW]        Wow.exe missing: %s/%s\n' "${dir:-$DEFAULT_PREFIX}" "$WOW_EXE_REL"
@@ -127,7 +126,7 @@ install_battlenet || status=1
 check_wow || status=1
 
 if [ "$CHECK_ONLY" -eq 1 ]; then
-  [ "$status" -eq 0 ] && printf 'All set: %s/%s\n' "$(lutris_game_dir)" "$WOW_EXE_REL"
+  [ "$status" -eq 0 ] && printf 'All set: %s/%s\n' "$dir" "$WOW_EXE_REL"
   exit "$status"
 fi
 

@@ -32,7 +32,7 @@ is_mounted() { findmnt "$1" >/dev/null 2>&1; }
 # Return the managed mount point for a given file path
 get_managed_mount() {
   while IFS='|' read -r mp mcmd ucmd; do
-    [ -n "$mp" ] && echo "$1" | grep -q "^$mp/" && echo "$mp" && return 0
+    [ -n "$mp" ] && case "$1" in "$mp"/*) echo "$mp" && return 0 ;; esac
   done <<EOF
 $MANAGED_MOUNTS
 EOF
@@ -40,7 +40,8 @@ EOF
 
 mount_path() {
   while IFS='|' read -r mp mcmd ucmd; do
-    if [ -n "$mp" ] && echo "$1" | grep -q "^$mp" && ! is_mounted "$mp"; then
+    case "$1/" in "$mp"/*) ;; *) continue ;; esac
+    if [ -n "$mp" ] && ! is_mounted "$mp"; then
       $mcmd && MOUNTED_BY_US="$MOUNTED_BY_US
 $mp"
       return 0
@@ -185,7 +186,7 @@ make_tmp_playlist() {
   tmplist="$playlist_dir/tmplist.m3u"
   [ -f "$tmplist" ] && rm -f "$tmplist"
   find_videos "$1" >"$tmplist"
-  play_playlist "$tmplist"
+  (play_playlist "$tmplist") # subshell: its exit must not skip the cleanup
   rm -f "$tmplist"
 }
 
@@ -203,7 +204,7 @@ list_and_play() {
     [ -z "$files" ] && echo "No files named with \"$search_term\"." && exit
     tmpplaylist=$(mktemp /tmp/mpv_playlist_XXXXXX.m3u)
     echo "$files" >"$tmpplaylist"
-    play_playlist "$tmpplaylist"
+    (play_playlist "$tmpplaylist") # subshell: its exit must not skip the cleanup
     rm -f "$tmpplaylist"
     ;;
   "List files")
@@ -219,9 +220,7 @@ list_and_play() {
 
 # --- Directory Browser ---
 list_nonempty_subdirs() {
-  find "$1" -mindepth 1 -maxdepth 1 -type d ! -name ".*" 2>/dev/null | while read -r d; do
-    [ -n "$(ls -A "$d" 2>/dev/null)" ] && echo "$d"
-  done
+  find "$1" -mindepth 1 -maxdepth 1 -type d ! -name ".*" -readable ! -empty 2>/dev/null
 }
 
 browse_local() {
@@ -253,7 +252,7 @@ $extra"
 
   selected_dir="$init_dir"
   while true; do
-    subdir_names=$(list_nonempty_subdirs "$selected_dir" | while read -r d; do basename "$d"; done | sort -V)
+    subdir_names=$(list_nonempty_subdirs "$selected_dir" | sed 's|.*/||' | sort -V)
     [ -z "$subdir_names" ] && list_and_play "$selected_dir" && break
 
     if has_videos "$selected_dir"; then
@@ -312,9 +311,8 @@ SQL
 
   temp_file=$(mktemp)
   echo "$history" | while IFS= read -r line; do
-    file_path=$(printf '%s\n' "$line" | awk -F ' \\| ' '{print $1}')
-    [ -f "$file_path" ] && printf '%s\n' "$line" >>"$temp_file"
-  done
+    [ -f "${line%%" | "*}" ] && printf '%s\n' "$line"
+  done >"$temp_file"
 
   [ -s "$temp_file" ] || {
     echo "No valid history items (all files missing)." >&2
@@ -326,8 +324,8 @@ SQL
   rm -f "$temp_file"
   [ -z "$chosen" ] && exit
 
-  file_path=$(printf '%s\n' "$chosen" | awk -F ' \\| ' '{print $1}')
-  formatted_time=$(printf '%s\n' "$chosen" | awk -F ' \\| ' '{print $NF}')
+  file_path=${chosen%%" | "*}
+  formatted_time=${chosen##*" | "}
   time_pos=$(printf '%s\n' "$formatted_time" | awk -F: '{print ($1 * 3600) + ($2 * 60) + $3}')
 
   if [ "$time_pos" -gt 0 ]; then

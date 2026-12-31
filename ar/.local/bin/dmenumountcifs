@@ -23,7 +23,7 @@ share=$(smbclient -L "$srvname" -N | grep Disk | awk '{print $1}' | dmenu -i "$@
 share2mnt=//"$srvname"/"$share"
 
 sharemount() {
-	mounted=$(mount -v | grep "$share2mnt") || ([ ! -d /mnt/"$share" ] && sudo mkdir /mnt/"$share")
+	mounted=$(mount -v | grep -F "$share2mnt on ") || ([ ! -d /mnt/"$share" ] && sudo mkdir /mnt/"$share")
 	[ -z "$mounted" ] && sudo mount -t cifs "$share2mnt" -o user=nobody,password="",noperm /mnt/"$share" && notify-send "Netshare $share mounted" && exit 0
 	[ -z "$mounted" ] && notify-send "Failed to mount netshare $share" && exit 1
 	notify-send "Netshare $share already mounted"; exit 1

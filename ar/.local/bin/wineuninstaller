@@ -9,8 +9,7 @@ WINE_BASE="${WINEPREFIX:-${XDG_DATA_HOME:-${HOME}/.local/share}/wine}"
 # Pick app with fzf if no argument given
 if [ -z "$1" ]; then
   APP_NAME="$(
-    find "${WINE_BASE}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null \
-      | xargs -I{} basename {} \
+    find "${WINE_BASE}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null \
       | fzf --prompt="Uninstall> "
   )"
 else

@@ -22,7 +22,7 @@ battery_status() {
   status=$(cat "$device/status" 2>/dev/null)
   icon=$(get_status_icon "$status")
   [ -z "$icon" ] && return
-  case $(basename "$device") in
+  case "${device##*/}" in
   BAT?*)
     [ "$icon" = "🔋" ] && [ "$capacity" -le 25 ] && warn="❗"
     printf "%s%s%d%%" "$icon" "$warn" "$capacity"
@@ -37,6 +37,7 @@ battery_status() {
 
 devices() {
   for battery in /sys/class/power_supply/$1; do
+    [ -e "$battery" ] || continue
     battery_status "$battery"
   done && printf "\\n"
 }
@@ -44,8 +45,9 @@ devices() {
 bluetooth() {
   bluedevices=$(upower -e | grep -iv 'line' | grep -iv 'display' | grep -v 'BAT[0-9]' | grep -v 'hid')
   for bluedevice in $bluedevices; do
-    bluedevice_name=$(upower -i "$bluedevice" | grep "model" | awk -F ': ' '{print $2}' | sed 's/ //g')
-    bluedevice_battery=$(upower -i "$bluedevice" | grep "percentage" | awk -F ': ' '{print $2}' | sed 's/ //g')
+    info=$(upower -i "$bluedevice")
+    bluedevice_name=$(echo "$info" | grep "model" | awk -F ': ' '{print $2}' | sed 's/ //g')
+    bluedevice_battery=$(echo "$info" | grep "percentage" | awk -F ': ' '{print $2}' | sed 's/ //g')
     if [ -n "$bluedevice_battery" ]; then
       notify-send "🔋 $bluedevice_name:" "$bluedevice_battery"
     fi
@@ -54,7 +56,8 @@ bluetooth() {
 
 # Handle mouse click actions
 case "$BLOCK_BUTTON" in
-2) bluetooth && devices "hid*" ;; # Middle click for Bluetooth battery levels
+# The bar shows only the first line, so drop the newline devices prints here.
+2) bluetooth && devices "hid*" >/dev/null ;; # Middle click for Bluetooth battery levels
 3) notify-send "🔋 Battery module" "\- 🔋: discharging
 - 🛑: not charging
 - ♻: stagnant charge

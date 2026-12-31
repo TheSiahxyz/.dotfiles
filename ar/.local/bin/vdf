@@ -31,7 +31,7 @@ install_vdf() {
   command -v curl >/dev/null || die "curl is required to install"
   command -v ffmpeg >/dev/null || msg "warning: ffmpeg not found; VDF needs ffmpeg/ffprobe to scan"
 
-  asset="GUI-linux-$(release_arch).tar.gz"
+  asset="GUI-linux-$(release_arch).tar.gz" || exit 1
   url="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" |
     grep -o "\"browser_download_url\": *\"[^\"]*/$asset\"" |
     sed 's/.*"\(https[^"]*\)"$/\1/')"

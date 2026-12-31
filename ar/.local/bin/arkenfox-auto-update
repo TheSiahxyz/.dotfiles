@@ -7,7 +7,7 @@
 # run by a pacman hook set up. The user should not have to run this manually.
 
 # Search for all Firefox and Librewolf profiles using Arkenfox.
-profiles="$(grep -sH "arkenfox user.js" \
+profiles="$(grep -sl "arkenfox user.js" \
   /home/*/.librewolf/*/user.js \
   /home/*/.mozilla/firefox/*/user.js)"
 
@@ -16,10 +16,10 @@ IFS='
 
 # Update each found profile.
 for profile in $profiles; do
-  userjs=${profile%%/user.js*}
+  userjs=${profile%/user.js}
   user=$(stat -c '%U' "$userjs") || continue
 
-  su -l "$user" -c "arkenfox-updater -c -p $userjs -s"
+  su -l "$user" -c "arkenfox-updater -c -p '$userjs' -s"
 done
 
 # RTMIN: pkill

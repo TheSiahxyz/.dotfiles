@@ -60,7 +60,6 @@ eval "echo \"$(/usr/bin/cat "$bmdirs")\"" |
     printf(\"vim.keymap.set('c', ';%s', '%s<cr>', { noremap = true, silent = true, desc = '%s' })\n\", \$1, lvp, desc_path) >> \"$nvim_shortcuts\" ;
     printf(\"vim.keymap.set('n', '<localleader><leader>%s', '<cmd>Explore %s<cr>', { noremap = true, silent = true, desc = '%s' })\n\", \$1, lvp, desc_path) >> \"$nvim_shortcuts\" ;
     printf(\"vim.keymap.set('n', '<localleader><localleader>%s', function() require('mini.files').open('%s') end, { noremap = true, silent = true, desc = '%s' })\n\", \$1, p, desc_path) >> \"$nvim_shortcuts\" ;
-    desc_path = p; gsub(\"^/home/$USER/\",\"~/\",desc_path);
     key_array = \"\"; for(i=1; i<=length(\$1); i++) { if(i==1) key_array = \"\\\"\" substr(\$1,i,1) \"\\\"\"; else key_array = key_array \", \\\"\" substr(\$1,i,1) \"\\\"\" }
     printf(\"\\t{ on = [ %s ], run = \\\"cd %s\\\", desc = \\\"Go to %s\\\" },\\n\",key_array,p,desc_path) >> \"$yazi_shortcuts_tmp\"}"
 
@@ -87,7 +86,6 @@ eval "echo \"$(/usr/bin/cat "$bmfiles")\"" |
     desc_path = p; gsub(\"^/home/$USER/\",\"~/\",desc_path);
     printf(\"vim.keymap.set('c', ';%s', '%s<cr>', { noremap = true, silent = true, desc = '%s' })\n\", \$1, lvp, desc_path) >> \"$nvim_shortcuts\" ;
     printf(\"vim.keymap.set('n', '<localleader><localleader>%s', '<cmd>e %s<cr>', { noremap = true, silent = true, desc = '%s' })\n\", \$1, lvp, desc_path) >> \"$nvim_shortcuts\" ;
-    desc_path = p; gsub(\"^/home/$USER/\",\"~/\",desc_path);
     key_array = \"\"; for(i=1; i<=length(\$1); i++) { if(i==1) key_array = \"\\\"\" substr(\$1,i,1) \"\\\"\"; else key_array = key_array \", \\\"\" substr(\$1,i,1) \"\\\"\" }
     printf(\"\\t{ on = [ %s ], run = [ 'reveal %s', 'open' ], desc = \\\"Open %s\\\" },\\n\", key_array, p, desc_path) >> \"$yazi_shortcuts_tmp\" }"
 
@@ -125,7 +123,6 @@ eval "echo \"$(/usr/bin/cat "$bmdirs")\"" |
     p=\$0; sub(/^[ \t]*[^ \t]+[ \t]+/,\"\",p); sub(/[ \t]+\$/,\"\",p);
     dq=sprintf(\"%c\",34); bs=sprintf(\"%c\",92); qp=dq p dq; eqp=bs dq p bs dq;
     vp=\"\"; rest=p; while((i=index(rest,\" \"))>0){ vp=vp substr(rest,1,i-1) bs \" \"; rest=substr(rest,i+1) } vp=vp rest;
-    lvp=\"\"; rest=p; while((i=index(rest,\" \"))>0){ lvp=lvp substr(rest,1,i-1) bs bs \" \"; rest=substr(rest,i+1) } lvp=lvp rest;
     printf(\",%s=\42cd %s && ls -A\42 \\\\\n\",\$1,eqp)   >> \"$root_shell_shortcuts\" ;
     printf(\"hash -d ,%s=%s \n\",\$1,qp)                 >> \"$root_zsh_named_dirs\"  ;
     printf(\"map ,%s cd \42%s\42 \n\",\$1,p)           >> \"$root_lf_shortcuts\" ;
@@ -137,7 +134,6 @@ eval "echo \"$(/usr/bin/cat "$bmfiles")\"" |
     p=\$0; sub(/^[ \t]*[^ \t]+[ \t]+/,\"\",p); sub(/[ \t]+\$/,\"\",p);
     dq=sprintf(\"%c\",34); bs=sprintf(\"%c\",92); qp=dq p dq; eqp=bs dq p bs dq;
     vp=\"\"; rest=p; while((i=index(rest,\" \"))>0){ vp=vp substr(rest,1,i-1) bs \" \"; rest=substr(rest,i+1) } vp=vp rest;
-    lvp=\"\"; rest=p; while((i=index(rest,\" \"))>0){ lvp=lvp substr(rest,1,i-1) bs bs \" \"; rest=substr(rest,i+1) } lvp=lvp rest;
     printf(\",%s=\42\$EDITOR %s\42 \\\\\n\",\$1,eqp)  >> \"$root_shell_shortcuts\" ;
     printf(\"hash -d ,%s=%s \n\",\$1,qp)             >> \"$root_zsh_named_dirs\"  ;
     printf(\"map ,%s \$\$EDITOR \42%s\42 \n\",\$1,p)   >> \"$root_lf_shortcuts\" ;

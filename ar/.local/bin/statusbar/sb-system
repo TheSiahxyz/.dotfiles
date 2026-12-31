@@ -19,21 +19,14 @@ DISK_LOCATION=${1:-/}
 
 # Cache directory
 CACHE_DIR=${XDG_CACHE_HOME:-$HOME/.cache}/sb-system
-mkdir -p "$CACHE_DIR"
-
-# Clear stale caches on first run (e.g. dwmblocks restart)
-LOCK="$CACHE_DIR/.started"
-if [ ! -f "$LOCK" ]; then
-  rm -f "$CACHE_DIR"/cpu "$CACHE_DIR"/cpubars "$CACHE_DIR"/cpubars_prev "$CACHE_DIR"/memory "$CACHE_DIR"/disk*
-  touch "$LOCK"
-fi
+[ -d "$CACHE_DIR" ] || mkdir -p "$CACHE_DIR"
 
 # ── Helper: check if cache is stale ────────────────────────
 # usage: is_stale <cache_file> <interval_seconds>
+now=$(date +%s)
 is_stale() {
   [ ! -f "$1" ] && return 0
   last=$(stat -c %Y "$1" 2>/dev/null || echo 0)
-  now=$(date +%s)
   [ $((now - last)) -ge "$2" ]
 }
 
@@ -54,7 +47,8 @@ esac
 if [ "$SHOW_CPU" = 1 ]; then
   cf="$CACHE_DIR/cpu"
   if is_stale "$cf" "$INTERVAL_CPU"; then
-    sensors | awk '/Tctl:/ {gsub(/[+°C]/,"",$2); printf "🧁%s°", $2}' >"$cf"
+    # name the chips: a full `sensors` scan is over ten times slower
+    sensors 'k10temp-*' 'zenpower-*' 2>/dev/null | awk '/Tctl:/ {gsub(/[+°C]/,"",$2); printf "🧁%s°", $2}' >"$cf"
   fi
 fi
 
@@ -87,7 +81,7 @@ if [ "$SHOW_MEMORY" = 1 ]; then
   cf="$CACHE_DIR/memory"
   if is_stale "$cf" "$INTERVAL_MEMORY"; then
     width=$(xrandr --current | grep "\*" | awk '{print $1}' | sed 's/x[0-9]*//g' | head -n1)
-    nvme_temp=$(sensors 2>/dev/null |
+    nvme_temp=$(sensors 'nvme-*' 2>/dev/null |
       awk '/Composite:/ {gsub(/[+°C]/,"",$2); print $2; exit}')
     if [ -n "$width" ] && [ "$width" -eq "$width" ] 2>/dev/null; then
       if [ "$width" -lt 1920 ]; then
@@ -102,8 +96,8 @@ if [ "$SHOW_MEMORY" = 1 ]; then
 fi
 
 # ── Module: Disk usage ──────────────────────────────────────
+disk_key=$(printf "%s" "$DISK_LOCATION" | tr '/' '_')
 if [ "$SHOW_DISK" = 1 ] && [ -d "$DISK_LOCATION" ]; then
-  disk_key=$(printf "%s" "$DISK_LOCATION" | tr '/' '_')
   cf="$CACHE_DIR/disk${disk_key}"
   if is_stale "$cf" "$INTERVAL_DISK"; then
     case "$DISK_LOCATION" in
@@ -115,16 +109,17 @@ fi
 
 # ── Clean up disabled module caches ───────────────────────────
 [ "$SHOW_CPU" = 0 ] && rm -f "$CACHE_DIR/cpu"
-[ "$SHOW_CPUBARS" = 0 ] && rm -f "$CACHE_DIR/cpubars" "$CACHE_DIR/cpubars_prev"
+[ "$SHOW_CPUBARS" = 0 ] && [ -f "$CACHE_DIR/cpubars_prev" ] && rm -f "$CACHE_DIR/cpubars" "$CACHE_DIR/cpubars_prev"
 [ "$SHOW_MEMORY" = 0 ] && rm -f "$CACHE_DIR/memory"
-disk_key=$(printf "%s" "$DISK_LOCATION" | tr '/' '_')
 [ "$SHOW_DISK" = 0 ] && rm -f "$CACHE_DIR/disk${disk_key}"
 
 # ── Assemble output ─────────────────────────────────────────
 out=""
 for mod in cpu cpubars memory "disk${disk_key}"; do
   f="$CACHE_DIR/$mod"
-  [ -f "$f" ] && val=$(cat "$f") && [ -n "$val" ] && {
+  val=""
+  [ -f "$f" ] && read -r val <"$f"
+  [ -n "$val" ] && {
     [ -n "$out" ] && out="$out "
     out="$out$val"
   }

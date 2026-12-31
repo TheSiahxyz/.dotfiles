@@ -84,7 +84,7 @@ prepfile="$prepdir/${file##*/}.prep"
 mkdir -p "$prepdir"
 
 {
-  while read -r x; do
+  while read -r x || [ -n "$x" ]; do
     # Get the time from the first column.
     time="${x%%	*}"
     seconds="$(date '+%s' -d "$time")"
@@ -112,8 +112,7 @@ duration $duration"
 
     # Keep the information required for the next file.
     prevbase="$base"
-    prevtime="$time"
-    prevseconds="$(date '+%s' -d "$prevtime")"
+    prevseconds="$seconds"
   done <"$file"
   # Do last file which must be given twice as follows
   [ -n "${audio+x}" ] && endtime="$((totseconds - seconds))"

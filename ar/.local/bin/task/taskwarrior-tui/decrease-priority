@@ -8,7 +8,7 @@ if [ -z "$current_priority" ]; then
   current_priority=0
 fi
 
-# Decrement the priority using expr
+# Decrement the priority
 new_priority=$((current_priority - 1))
 
 # Update the task with the new manual_priority value

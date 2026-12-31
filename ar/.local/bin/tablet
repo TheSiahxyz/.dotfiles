@@ -2,9 +2,10 @@
 
 # Find the line in "xrandr -q --verbose" output that contains current screen orientation and "strip" out current orientation.
 rotation="$(xrandr -q --verbose | grep 'connected' | grep -Eo '\) (normal|left|inverted|right) \(' | grep -Eo '(normal|left|inverted|right)')"
-penstylus="$(xsetwacom list devices | grep 'Pen' | grep 'stylus' | sed 's/\s*id.*//g')"
-penerase="$(xsetwacom list devices | grep 'Pen' | grep 'erase' | sed 's/\s*id.*//g')"
-fingertouch="$(xsetwacom list devices | grep 'Finger' | grep 'touch' | sed 's/\s*id.*//g')"
+devices="$(xsetwacom list devices)"
+penstylus="$(echo "$devices" | grep 'Pen' | grep 'stylus' | sed 's/\s*id.*//g')"
+penerase="$(echo "$devices" | grep 'Pen' | grep 'erase' | sed 's/\s*id.*//g')"
+fingertouch="$(echo "$devices" | grep 'Finger' | grep 'touch' | sed 's/\s*id.*//g')"
 
 # Using current screen orientation proceed to rotate screen and input tools.
 case "$rotation" in

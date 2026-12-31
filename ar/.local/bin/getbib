@@ -18,7 +18,10 @@ fpdf() {
 
   [ "${doi}" ] || doi="$(pdftotext -q -l "2" "${pdf}" - 2>"/dev/null" | filter)"
 
-  [ "${doi}" ] || printf "%s\n" "No DOI found for PDF: ${pdf}" >&2
+  [ "${doi}" ] || {
+    printf "%s\n" "No DOI found for PDF: ${pdf}" >&2
+    return "1"
+  }
 
   printf "%s\n" "${doi}"
 }
@@ -64,8 +67,16 @@ doi2bib() {
   exit "1"
 }
 
-[ -f "${1}" ] && doi="$(fpdf "${1}")" && doi2bib "${doi}" && exit "0"
+[ -f "${1}" ] && {
+  doi="$(fpdf "${1}")" && doi2bib "${doi}"
+  exit
+}
 
-[ -d "${1}" ] && for i in "${1}"/*.pdf; do doi="$(fpdf "${i}")" && doi2bib "${doi}"; done && exit "0"
+[ -d "${1}" ] && {
+  for i in "${1}"/*.pdf; do doi="$(fpdf "${i}")" && doi2bib "${doi}"; done
+  exit
+}
 
-doi="$(printf "%s\n" "${1}" | filter)" && doi2bib "${doi}"
+# The filter needs a "doi" prefix or URL; a bare DOI is used as it is
+doi="$(printf "%s\n" "${1}" | filter)"
+doi2bib "${doi:-${1}}"

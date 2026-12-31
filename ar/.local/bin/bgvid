@@ -47,7 +47,7 @@ stop() {
 
 # 0 if the wallpaper should pause right now.
 covered() {
-  wins="$(xprop -root _NET_CLIENT_LIST 2>/dev/null | sed -n 's/.*# //p' | tr -d ',')"
+  wins="$(xprop -root _NET_CLIENT_LIST 2>/dev/null | sed -n 's/,//g;s/.*# //p')"
   for w in $wins; do
     # dwm hides windows of other tags by moving them off-screen (negative x),
     # so "visible" = mapped and at least partly on screen.

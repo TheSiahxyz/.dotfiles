@@ -13,7 +13,7 @@ else
 fi
 
 rssfile="${XDG_CONFIG_HOME:-${HOME}/.config}/newsboat/urls"
-if awk '{print $1}' "$rssfile" | grep "^$url$" >/dev/null; then
+if awk '{print $1}' "$rssfile" | grep -xF -- "$url" >/dev/null; then
   notify-send "You already have this RSS feed."
 else
   echo "$url $2" >>"$rssfile" && notify-send "RSS feed added."

@@ -26,11 +26,12 @@ for monitor in $monitors; do
   esac
 done
 
-if [ -r /sys/class/backlight/*/brightness ]; then
-  curr_brightness=$(cat /sys/class/backlight/*/brightness)
-  max_brightness=$(cat /sys/class/backlight/*/max_brightness)
+set -- /sys/class/backlight/*/brightness
+if [ -r "$1" ]; then
+  curr_brightness=$(cat "$1")
+  max_brightness=$(cat "${1%/*}/max_brightness")
   brightness_per=$((100 * curr_brightness / max_brightness))
-  printf "%s %s\n" "💡${brightness_per}%" "🪟${monitor_brightness}%"
+  printf "%s\n" "💡${brightness_per}%${monitor_brightness:+ 🪟${monitor_brightness}%}"
 else
   [ -n "$monitor_brightness" ] && printf "%s\n" "🪟${monitor_brightness}%"
 fi

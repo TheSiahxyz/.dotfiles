@@ -41,33 +41,21 @@ for file_path in "${config_files[@]}"; do
     printf ".PP\nTHESIAH's terminal. A small C program patched for ligatures, scrollback, anysize, externalpipe, and clipboard integration.\n" >>"$temp_file_before"
   fi
 
-  first_section=1
+  # Collect the headings and bindings first, then convert them all in one pass
+  # per column: every filter below keeps one output line per input line.
+  entries=()
   while read -r line; do
     if [[ "$line" =~ \/\*.*\*\/ || "$line" =~ .*\"\\.* || "$line" =~ ^$ || "$line" =~ STACKKEYS || "$line" =~ TAGKEYS || "$line" =~ static\ Keychord\ \*keychords || "$line" =~ static\ Shortcut\ \shortcuts || "$line" =~ ^\#.* ]]; then
       continue
     fi
 
-    if [[ "$line" =~ ^\/\/.* ]]; then
-      if [[ $first_section -eq 0 ]]; then
-        echo ".LIST OFF" >>"$temp_file_before"
-        echo ".QUAD J" >>"$temp_file_before"
-      fi
-      first_section=0
-      line=$(echo "$line" | sed -e 's/\/\/\s*//g' | awk '{for (i=1; i<=NF; i++) $i=toupper(substr($i,1,1)) tolower(substr($i,2)); print}')
-      output_line=".HEADING 5 \"$line\""
-      echo "$output_line" >>"$temp_file_before"
-      echo ".LI" >>"$temp_file_before"
-      echo ".QUAD L" >>"$temp_file_before"
-      continue
-    fi
+    entries+=("$line")
+  done < <(awk 'BEGIN {flag=0} /static[[:space:]]+(const[[:space:]]+)?(Keychord|Shortcut)[[:space:]]+(\*keychords|shortcuts)[[:space:]]*\[\][[:space:]]*=[[:space:]]*{/ {flag=1} /\};/ {flag=0} flag' "$file_path")
 
-    if echo "$line" | grep -q "Keychord"; then
-      line=$(echo "$line" | sed -e "s/&((Keychord){[0-9], {{\(.*\)}),/\1/g;s/^0\(.*XF86XK_.*\)/MEDIA\1/g;/XF86XK_/!s/^0/Null/;s/\([MEDIA\|WIN\|ALT\|ULTRA\|EXTRA\|Shift\|Control]\w\+\),\s\(.*\)}},\s\+\(\w\+\),\s\([^,]*\)/\1|\2|\3|\4/g;s/},{0,//g;s/},{\(Shift\|Ctrl\),/\1/g;s/},{//g;s/Null//g")
-    else
-      line=$(echo "$line" | sed -e "s/^{ \(.*\) },/\1/g;s/{ \([^, ]*\), \([^, ]*\), \([^, ]*\), \([^}]*\) }/\1 \2 \3 \4/g;s/,/|/g")
-    fi
+  mapfile -t titles < <(printf '%s\n' "${entries[@]}" | sed -e 's/\/\/\s*//g' | awk '{for (i=1; i<=NF; i++) $i=toupper(substr($i,1,1)) tolower(substr($i,2)); print}')
+  mapfile -t lines < <(printf '%s\n' "${entries[@]}" | sed -e "/Keychord/{s/&((Keychord){[0-9], {{\(.*\)}),/\1/g;s/^0\(.*XF86XK_.*\)/MEDIA\1/g;/XF86XK_/!s/^0/Null/;s/\([MEDIA\|WIN\|ALT\|ULTRA\|EXTRA\|Shift\|Control]\w\+\),\s\(.*\)}},\s\+\(\w\+\),\s\([^,]*\)/\1|\2|\3|\4/g;s/},{0,//g;s/},{\(Shift\|Ctrl\),/\1/g;s/},{//g;s/Null//g;b};s/^{ \(.*\) },/\1/g;s/{ \([^, ]*\), \([^, ]*\), \([^, ]*\), \([^}]*\) }/\1 \2 \3 \4/g;s/,/|/g")
 
-    modkey=$(echo "$line" | awk -F'|' '{print $1}' | sed "s/\b0//g;
+  mapfile -t modkeys < <(printf '%s\n' "${lines[@]}" | awk -F'|' '{print $1}' | sed "s/\b0//g;
                                                           s/WINKEY/WIN/g;s/WINMODALL/WIN+Ctrl+Shift/g;s/WINMOD2/WIN+Ctrl/g;s/WINMOD/WIN+Shift/g;
                                                           s/ALTKEY/ALT/g;s/ALTMODALL/ALT+Ctrl+Shift/g;s/ALTMOD2/ALT+Ctrl/g;s/ALTMOD/ALT+Shift/g;
                                                           s/ULTRAKEY/WIN+ALT/g;s/ULTRAMODALL/WIN+ALT+Ctrl+Shift/g;s/ULTRAMOD2/WIN+ALT+Ctrl/g;s/ULTRAMOD/WIN+ALT+Shift/g;
@@ -78,7 +66,7 @@ for file_path in "${config_files[@]}"; do
                                                           s/XK_NO_MOD/NO_MOD/g;
                                                           s/XK_ANY_MOD/ANY_MOD/g")
 
-    key=$(echo "$line" | awk -F'|' '{print $2}' | sed "s/\b0//g;
+  mapfile -t keys < <(printf '%s\n' "${lines[@]}" | awk -F'|' '{print $2}' | sed "s/\b0//g;
                                                        s/XF86XK_//g;
                                                        s/XK_//g;
                                                        s/\s*\(.*\)_R$/Right_\1/g;
@@ -101,9 +89,9 @@ for file_path in "${config_files[@]}"; do
                                                        s/|/+/g;
                                                        s/ //g")
 
-    func=$(echo "$line" | awk -F'|' '{print $3}' | grep -v "spawn" | sed "s/ //g")
+  mapfile -t funcs < <(printf '%s\n' "${lines[@]}" | awk -F'|' '{print $3}' | sed "/spawn/s/.*//;s/ //g")
 
-    args=$(echo "$line" | cut -d'|' -f4- | sed -E 's/.*\.v\s*=\s*\(const\s*char\s*\*\[\]\)\s*\{\s*([^}]*)\s*\}.*/\1/g;
+  mapfile -t argss < <(printf '%s\n' "${lines[@]}" | cut -d'|' -f4- | sed -E 's/.*\.v\s*=\s*\(const\s*char\s*\*\[\]\)\s*\{\s*([^}]*)\s*\}.*/\1/g;
                                                        s/.*\.v\s*=\s*\(int\s*\[\]\)\s*\{\s*([^}]*)\s*\}.*/\1/g;
                                                        s/.*SHCMD\((.*)\).*/\1/g;
                                                        s/.*\{\s*\.\w*\s*=\s*(.*)\s*\}.*/\1/g;
@@ -130,8 +118,24 @@ for file_path in "${config_files[@]}"; do
                                                        s/&layouts\[15\]/"><>": Float/g;
                                                        s/^\s*//g;
                                                        s/pkexec //g;
-                                                       /^\s*0\s*$/d
+                                                       s/^\s*0\s*$//
                                                        ')
+
+  first_section=1
+  for i in "${!entries[@]}"; do
+    if [[ "${entries[i]}" =~ ^\/\/.* ]]; then
+      if [[ $first_section -eq 0 ]]; then
+        echo ".LIST OFF"
+        echo ".QUAD J"
+      fi
+      first_section=0
+      echo ".HEADING 5 \"${titles[i]}\""
+      echo ".LI"
+      echo ".QUAD L"
+      continue
+    fi
+
+    modkey=${modkeys[i]} key=${keys[i]} func=${funcs[i]} args=${argss[i]}
 
     if [[ -z "$modkey" ]]; then
       if [[ -z $func ]]; then
@@ -147,9 +151,9 @@ for file_path in "${config_files[@]}"; do
       fi
     fi
 
-    echo ".ITEM" >>"$temp_file_before"
-    echo "$output_line" >>"$temp_file_before"
-  done < <(awk 'BEGIN {flag=0} /static[[:space:]]+(const[[:space:]]+)?(Keychord|Shortcut)[[:space:]]+(\*keychords|shortcuts)[[:space:]]*\[\][[:space:]]*=[[:space:]]*{/ {flag=1} /\};/ {flag=0} flag' "$file_path")
+    echo ".ITEM"
+    echo "$output_line"
+  done >>"$temp_file_before"
 
   if [[ $first_section -eq 0 ]]; then
     echo ".LIST OFF" >>"$temp_file_before"

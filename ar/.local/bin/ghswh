@@ -61,7 +61,7 @@ if [ -z "$display_accounts" ]; then
 fi
 
 # Use fzf to select account with current account in header
-selected=$(printf "%s\n" "$display_accounts" | fzf --prompt="Switch to: " --header="*$current_account" --height=40% --border --reverse)
+selected=$(printf "%s\n" "$display_accounts" | fzf --prompt="Switch to: " --header="*$current_account" --height=40% --border --reverse) || true
 
 if [ -z "$selected" ]; then
   printf "No account selected\n" >&2

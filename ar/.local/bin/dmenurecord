@@ -25,7 +25,6 @@ killrecording() {
   kill -15 "$recpid"
   rm -f /tmp/recordingpid
   updateicon ""
-  pkill -RTMIN+27 "${STATUSBAR:-dwmblocks}"
 }
 
 getmonitor() {
