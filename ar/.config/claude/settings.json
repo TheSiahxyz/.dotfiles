@@ -103,7 +103,7 @@
       {
         "hooks": [
           {
-            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.8.1/bin/node'",
             "timeout": 30,
             "type": "command"
           }
@@ -114,7 +114,7 @@
       {
         "hooks": [
           {
-            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.8.1/bin/node'",
             "timeout": 30,
             "type": "command"
           }
@@ -125,7 +125,7 @@
       {
         "hooks": [
           {
-            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.8.1/bin/node'",
             "timeout": 30,
             "type": "command"
           }
@@ -136,7 +136,7 @@
       {
         "hooks": [
           {
-            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.8.1/bin/node'",
             "timeout": 30,
             "type": "command"
           }
@@ -145,7 +145,7 @@
       {
         "hooks": [
           {
-            "command": "'/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node' '/home/si/.local/share/npm/global/bin/caveman' shrink-hook",
+            "command": "'/home/si/.local/share/asdf/installs/nodejs/25.8.1/bin/node' '/home/si/.local/share/npm/global/bin/caveman' shrink-hook",
             "timeout": 30,
             "type": "command"
           }
@@ -166,7 +166,7 @@
       {
         "hooks": [
           {
-            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.8.1/bin/node'",
             "timeout": 30,
             "type": "command"
           }
@@ -187,7 +187,7 @@
       {
         "hooks": [
           {
-            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.8.1/bin/node'",
             "timeout": 30,
             "type": "command"
           }
@@ -198,7 +198,7 @@
       {
         "hooks": [
           {
-            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.8.1/bin/node'",
             "timeout": 30,
             "type": "command"
           }
@@ -209,7 +209,7 @@
       {
         "hooks": [
           {
-            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.8.1/bin/node'",
             "timeout": 30,
             "type": "command"
           }
@@ -220,7 +220,7 @@
       {
         "hooks": [
           {
-            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.8.1/bin/node'",
             "timeout": 30,
             "type": "command"
           }
@@ -231,7 +231,7 @@
       {
         "hooks": [
           {
-            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.8.1/bin/node'",
             "timeout": 30,
             "type": "command"
           }
