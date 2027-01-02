@@ -46,7 +46,7 @@ function cht() {
 alias cldt='claude_team'
 alias cldtr='claude_team --resume'
 function claude_team() {
-    local -a cmd=(claude --teammate-mode auto --dangerously-skip-permissions "$@")
+    local -a cmd=(cave claude --teammate-mode auto --dangerously-skip-permissions "$@")
     if [[ -n $TMUX && $TERM_PROGRAM == tmux ]]; then
         CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 "${cmd[@]}"
         return
