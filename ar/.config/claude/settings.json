@@ -49,6 +49,11 @@
     "typescript-lsp@claude-plugins-official": true
   },
   "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787/w/claude",
+    "ANTHROPIC_CUSTOM_MODEL_OPTION": "caveman-auto[1m]",
+    "ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION": "Caveman pick model + effort each turn. Hard ask, big brain. Easy ask, save rocks.",
+    "ANTHROPIC_CUSTOM_MODEL_OPTION_NAME": "Auto",
+    "ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES": "effort,max_effort,xhigh_effort,thinking,adaptive_thinking,interleaved_thinking",
     "BASH_DEFAULT_TIMEOUT_MS": "300000",
     "BASH_MAX_TIMEOUT_MS": "600000",
     "CLAUDE_CODE_ENABLE_CFC": "1",
@@ -56,10 +61,12 @@
     "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "64000",
     "COMPACT_CONTEXT_THRESHOLD": "250000",
     "ENABLE_LSP_TOOL": "1",
+    "ENABLE_TOOL_SEARCH": "true",
     "MAX_MCP_OUTPUT_TOKENS": "60000",
     "MAX_THINKING_TOKENS": "10000",
     "NEXT_PUBLIC_APP_ENV": "development",
-    "NODE_ENV": "development"
+    "NODE_ENV": "development",
+    "_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL": "1"
   },
   "extraKnownMarketplaces": {
     "context-mode": {
@@ -92,6 +99,80 @@
         "matcher": "idle_prompt"
       }
     ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "command": "'/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node' '/home/si/.local/share/npm/global/bin/caveman' shrink-hook",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "command": "/home/si/.local/share/caveman-blocks/bin/caveman-blocks hook --harness claude",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash"
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "hooks": [
@@ -102,6 +183,59 @@
           }
         ],
         "matcher": "^(startup|resume|clear|compact|fork)$"
+      },
+      {
+        "hooks": [
+          {
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "'/home/si/.caveman/bin/caveman-proxy' native-hook claude --adapter '/home/si/.local/share/npm/global/lib/node_modules/@caveman-ai/cli/dist/native-hook-fast.js' --node '/home/si/.local/share/asdf/installs/nodejs/25.4.0/bin/node'",
+            "timeout": 30,
+            "type": "command"
+          }
+        ]
       }
     ]
   },
