@@ -539,7 +539,9 @@ sys.stdout.buffer.write(b"\n".join(v for _, v in dec) + (b"\n" if dec else b""))
 # `:bodyseg --view back --fresh`.
 cmd bodyseg %{{
   set -f # keep names such as "video [id].mp4" from being expanded
-  bodyseg --background "$@" -- $fx
+  # Keep the selection when queueing fails, so it can be tried again.
+  bodyseg --background "$@" -- $fx &&
+    lf -remote "send $id :unselect; save-select"
 }}
 
 # Open
